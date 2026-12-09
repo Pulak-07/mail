@@ -61,12 +61,29 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!msg) return;
     const replyTo = msg.direction === 'inbound' ? msg.sender : msg.recipient;
     const subject = msg.subject.startsWith('Re:') ? msg.subject : `Re: ${msg.subject}`;
+    const plainOriginal = (msg.body_html || '').replace(/<[^>]*>?/gm, '');
     openComposeModal({
       to: replyTo,
       subject: subject,
-      body: `\n\n--- On ${new Date(msg.created_at).toLocaleString()}, ${msg.sender} wrote: ---\n`
+      body: `\n\n--- On ${new Date(msg.created_at).toLocaleString()}, ${msg.sender} wrote: ---\n${plainOriginal}`
     });
   });
+
+  // Forward currently opened email
+  const forwardBtn = document.getElementById('forward-btn');
+  if (forwardBtn) {
+    forwardBtn.addEventListener('click', () => {
+      const msg = window.AppState.selectedMessage;
+      if (!msg) return;
+      const subject = msg.subject.startsWith('Fwd:') ? msg.subject : `Fwd: ${msg.subject}`;
+      const plainOriginal = (msg.body_html || '').replace(/<[^>]*>?/gm, '');
+      openComposeModal({
+        to: '',
+        subject: subject,
+        body: `\n\n---------- Forwarded message ----------\nFrom: ${msg.sender}\nTo: ${msg.recipient}\nSubject: ${msg.subject}\n\n${plainOriginal}`
+      });
+    });
+  }
 
   /**
    * Submit Outbound Email to Apps Script -> Resend API
