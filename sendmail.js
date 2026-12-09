@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * DEDICATED SEND MAIL MODULE (sendmail.js)
- * Handles Compose Modal, Reply pre-filling, and dispatching outbound emails
+ * Handles Compose Modal, Reply, Forward, and dispatching outbound emails
  * through the Google Apps Script -> Resend API pipeline.
  * ============================================================================
  */
@@ -13,19 +13,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const cancelBtn = document.getElementById('cancel-compose-btn');
   const composeForm = document.getElementById('compose-form');
   const replyBtn = document.getElementById('reply-btn');
+  const forwardBtn = document.getElementById('forward-btn');
 
-  /**
-   * Populate allowed "From" addresses for the logged-in employee
-   */
   function populateSenderDropdown() {
     const select = document.getElementById('compose-from');
-    const currentUser = window.AppState.currentUser;
-    if (!currentUser) return;
+    const currentUser = window.AppState?.currentUser;
+    if (!select || !currentUser) return;
 
-    // Admins/HR can send from any employee address; regular employees send from their own
     const allowedSenders =
       currentUser.role === 'admin' || currentUser.role === 'hr'
-        ? window.AppState.employees
+        ? (window.AppState.employees || []).filter((e) => e.is_active !== false)
         : [currentUser];
 
     select.innerHTML = allowedSenders
@@ -40,101 +37,110 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openComposeModal(prefill = {}) {
     populateSenderDropdown();
-    document.getElementById('compose-to').value = prefill.to || '';
-    document.getElementById('compose-subject').value = prefill.subject || '';
-    document.getElementById('compose-body').value = prefill.body || '';
-    document.getElementById('compose-feedback').classList.add('hidden');
-    composeModal.classList.remove('hidden');
+    const toEl = document.getElementById('compose-to');
+    const subjEl = document.getElementById('compose-subject');
+    const bodyEl = document.getElementById('compose-body');
+    const feedbackEl = document.getElementById('compose-feedback');
+
+    if (toEl) toEl.value = prefill.to || '';
+    if (subjEl) subjEl.value = prefill.subject || '';
+    if (bodyEl) bodyEl.value = prefill.body || '';
+    if (feedbackEl) feedbackEl.classList.add('hidden');
+    composeModal?.classList.remove('hidden');
   }
 
   function closeComposeModal() {
-    composeModal.classList.add('hidden');
+    composeModal?.classList.add('hidden');
   }
 
-  openBtn.addEventListener('click', () => openComposeModal());
-  closeBtn.addEventListener('click', closeComposeModal);
-  cancelBtn.addEventListener('click', closeComposeModal);
+  if (openBtn) openBtn.addEventListener('click', () => openComposeModal());
+  if (closeBtn) closeBtn.addEventListener('click', closeComposeModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeComposeModal);
 
-  // Reply to currently opened email
-  replyBtn.addEventListener('click', () => {
-    const msg = window.AppState.selectedMessage;
-    if (!msg) return;
-    const replyTo = msg.direction === 'inbound' ? msg.sender : msg.recipient;
-    const subject = msg.subject.startsWith('Re:') ? msg.subject : `Re: ${msg.subject}`;
-    const plainOriginal = (msg.body_html || '').replace(/<[^>]*>?/gm, '');
-    openComposeModal({
-      to: replyTo,
-      subject: subject,
-      body: `\n\n--- On ${new Date(msg.created_at).toLocaleString()}, ${msg.sender} wrote: ---\n${plainOriginal}`
+  if (replyBtn) {
+    replyBtn.addEventListener('click', () => {
+      const msg = window.AppState?.selectedMessage;
+      if (!msg) return;
+      const replyTo = msg.direction === 'inbound' ? msg.sender : msg.recipient;
+      const subject = (msg.subject || '').startsWith('Re:') ? msg.subject : `Re: ${msg.subject || ''}`;
+      const plainOriginal = (msg.body_html || '').replace(/<[^>]*>?/gm, '');
+      openComposeModal({
+        to: replyTo,
+        subject: subject,
+        body: `\n\n--- On ${new Date(msg.created_at).toLocaleString()}, ${msg.sender} wrote: ---\n${plainOriginal}`
+      });
     });
-  });
+  }
 
-  // Forward currently opened email
-  const forwardBtn = document.getElementById('forward-btn');
   if (forwardBtn) {
     forwardBtn.addEventListener('click', () => {
-      const msg = window.AppState.selectedMessage;
+      const msg = window.AppState?.selectedMessage;
       if (!msg) return;
-      const subject = msg.subject.startsWith('Fwd:') ? msg.subject : `Fwd: ${msg.subject}`;
+      const subject = (msg.subject || '').startsWith('Fwd:') ? msg.subject : `Fwd: ${msg.subject || ''}`;
       const plainOriginal = (msg.body_html || '').replace(/<[^>]*>?/gm, '');
       openComposeModal({
         to: '',
         subject: subject,
-        body: `\n\n---------- Forwarded message ----------\nFrom: ${msg.sender}\nTo: ${msg.recipient}\nSubject: ${msg.subject}\n\n${plainOriginal}`
+        body: `\n\n---------- Forwarded message ----------\nFrom: ${msg.sender}\nTo: ${msg.recipient}\nSubject: ${msg.subject || ''}\n\n${plainOriginal}`
       });
     });
   }
 
-  /**
-   * Submit Outbound Email to Apps Script -> Resend API
-   */
-  composeForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  if (composeForm) {
+    composeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
 
-    const fromSelect = document.getElementById('compose-from');
-    const fromEmail = fromSelect.value;
-    const fromName = fromSelect.options[fromSelect.selectedIndex]?.dataset?.name || '';
-    const toEmail = document.getElementById('compose-to').value.trim();
-    const subject = document.getElementById('compose-subject').value.trim();
-    const rawBody = document.getElementById('compose-body').value;
-    const htmlBody = rawBody.replace(/\n/g, '<br>');
+      const fromSelect = document.getElementById('compose-from');
+      const fromEmail = fromSelect?.value || '';
+      const fromName = fromSelect?.options[fromSelect.selectedIndex]?.dataset?.name || '';
+      const toEmail = (document.getElementById('compose-to')?.value || '').trim();
+      const subject = (document.getElementById('compose-subject')?.value || '').trim();
+      const rawBody = document.getElementById('compose-body')?.value || '';
+      const htmlBody = rawBody.replace(/\n/g, '<br>');
 
-    const submitBtn = document.getElementById('send-mail-submit-btn');
-    const feedback = document.getElementById('compose-feedback');
+      const submitBtn = document.getElementById('send-mail-submit-btn');
+      const feedback = document.getElementById('compose-feedback');
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Sending via Resend...';
-    feedback.classList.add('hidden');
-
-    try {
-      const response = await fetch(window.AppState.config.appsScriptUrl, {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'sendMail',
-          from: fromEmail,
-          fromName: fromName,
-          to: toEmail,
-          subject: subject,
-          html: htmlBody
-        })
-      });
-
-      const result = await response.json();
-
-      if (result.status !== 'success') {
-        throw new Error(result.message || 'Failed to dispatch email via Resend');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sending...';
       }
+      if (feedback) feedback.classList.add('hidden');
 
-      window.showToast(`Email sent to ${toEmail}`);
-      closeComposeModal();
-      await window.syncMessages();
-    } catch (err) {
-      feedback.textContent = err.message;
-      feedback.className = 'alert-box error';
-      feedback.classList.remove('hidden');
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Send via Resend';
-    }
-  });
+      try {
+        const response = await fetch(window.AppState.config.appsScriptUrl, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'sendMail',
+            from: fromEmail,
+            fromName: fromName,
+            to: toEmail,
+            subject: subject,
+            html: htmlBody
+          })
+        });
+
+        const result = await response.json();
+
+        if (result.status !== 'success') {
+          throw new Error(result.message || 'Failed to dispatch email via Resend');
+        }
+
+        window.showToast?.(`Email sent to ${toEmail}`);
+        closeComposeModal();
+        await window.syncMessages();
+      } catch (err) {
+        if (feedback) {
+          feedback.textContent = err.message;
+          feedback.className = 'alert-box error';
+          feedback.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Send Message';
+        }
+      }
+    });
+  }
 });
