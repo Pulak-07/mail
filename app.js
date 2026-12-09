@@ -247,7 +247,7 @@ async function handleLogin(e) {
       .from('mail_accounts')
       .select('id, employee_name, email_address, role, department, is_active')
       .eq('email_address', email)
-      .eq('access_pin', password)
+      .eq('password', password)
       .limit(1);
 
     if (error) {
