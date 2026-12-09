@@ -3,26 +3,19 @@
  * REDONE MAIL — HR & MULTI-DOMAIN EMPLOYEE MANAGEMENT SYSTEM (hr.js)
  * - Strictly isolates verified domains so comma-separated strings NEVER leak
  *   into employee email addresses.
- * - Enforces HR role checks (`role === 'hr'`) for creating, terminating,
- *   reactivating, and permanently deleting employee accounts.
- * - Routes mutations through Google Apps Script with automatic Supabase fallback.
+ * - Supports full alphanumeric passwords for employee accounts.
+ * - Enforces HR role checks (`role === 'hr'`) for managing employee accounts.
  * ============================================================================
  */
 
 (function () {
   'use strict';
 
-  /**
-   * Check whether the currently signed-in user holds the HR role
-   */
   function isCurrentUserHr() {
     const user = window.AppState && window.AppState.currentUser;
     return Boolean(user && String(user.role || '').toLowerCase() === 'hr');
   }
 
-  /**
-   * Escape HTML safely to prevent XSS in dynamic table/chip rendering
-   */
   function safeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -33,14 +26,12 @@
 
   /**
    * Extract and deduplicate all individual domains from AppState
-   * (Splits any comma-separated entries so each domain is strictly standalone)
    */
   function getCleanDomainObjects() {
     const state = window.AppState || {};
     const cfg = state.config || {};
     const map = new Map();
 
-    // 1. Collect from Vercel / frontend config
     const rawConfigList = [
       ...(Array.isArray(cfg.mailDomains) ? cfg.mailDomains : [cfg.mailDomains]),
       cfg.mailDomain
@@ -57,7 +48,6 @@
         });
       });
 
-    // 2. Merge existing domain objects from AppState.domains
     if (Array.isArray(state.domains)) {
       state.domains.forEach((item) => {
         const rawName = typeof item === 'string' ? item : item && item.domain_name;
@@ -126,9 +116,6 @@
     }
   }
 
-  /**
-   * Sync Configured Domains from Vercel Secrets + Apps Script Properties
-   */
   window.syncDomains = async function () {
     const scriptUrl = window.AppState?.config?.appsScriptUrl;
     if (scriptUrl) {
@@ -145,9 +132,6 @@
     renderDomainControls();
   };
 
-  /**
-   * Fetch Employee Directory from Supabase (with Apps Script fallback)
-   */
   window.syncEmployees = async function () {
     try {
       if (window.AppState?.supabase) {
@@ -177,9 +161,6 @@
     }
   };
 
-  /**
-   * Render Employee Rows inside HR Modal
-   */
   function renderEmployeeTable() {
     const tbody = document.getElementById('hr-employee-tbody');
     const countBadge = document.getElementById('count-employees');
@@ -264,9 +245,6 @@
     }
   }
 
-  /**
-   * Terminate or Reactivate Employee Account (HR Only)
-   */
   async function toggleTerminateEmployee(id, name, isActive) {
     if (!isCurrentUserHr()) return;
     const feedback = document.getElementById('hr-feedback');
@@ -314,9 +292,6 @@
     }
   }
 
-  /**
-   * Permanently Delete Employee Account (HR Only)
-   */
   async function removeEmployee(id, name) {
     if (!isCurrentUserHr()) return;
     const feedback = document.getElementById('hr-feedback');
@@ -362,9 +337,6 @@
     }
   }
 
-  /**
-   * Initialize HR Modal Event Listeners
-   */
   document.addEventListener('DOMContentLoaded', () => {
     const hrModal = document.getElementById('hr-modal');
     const openHrBtn = document.getElementById('open-hr-btn');
@@ -413,19 +385,17 @@
         const domainSelect = document.getElementById('hr-domain-select');
         const deptInput = document.getElementById('hr-emp-dept');
         const roleSelect = document.getElementById('hr-emp-role');
-        const pinInput = document.getElementById('hr-emp-pin');
+        const passwordInput = document.getElementById('hr-emp-pin');
         const addBtn = document.getElementById('hr-add-btn');
         const feedback = document.getElementById('hr-feedback');
 
         const name = (nameInput?.value || '').trim();
-        // Strip @domain if user typed a full email into prefix box
         let rawPrefix = (prefixInput?.value || '').trim().toLowerCase();
         if (rawPrefix.includes('@')) {
           rawPrefix = rawPrefix.split('@')[0];
         }
         const cleanPrefix = rawPrefix.replace(/[^a-z0-9._-]/g, '');
 
-        // Strictly take ONE clean domain (never comma-joined)
         const availableDomains = getCleanDomainObjects();
         const fallbackDomain = availableDomains[0]?.domain_name || 'pulakchakma.info.mp';
         const selectedDomain = String(domainSelect?.value || fallbackDomain)
@@ -436,11 +406,11 @@
 
         const department = (deptInput?.value || 'Operations').trim();
         const role = (roleSelect?.value || 'employee').trim().toLowerCase();
-        const pin = (pinInput?.value || '').trim();
+        const password = (passwordInput?.value || '').trim();
 
-        if (!name || !cleanPrefix || !selectedDomain || !pin) {
+        if (!name || !cleanPrefix || !selectedDomain || !password) {
           if (feedback) {
-            feedback.textContent = 'Please provide a valid name, email prefix, domain, and PIN.';
+            feedback.textContent = 'Please provide a valid name, email prefix, domain, and password.';
             feedback.className = 'alert-box error';
             feedback.classList.remove('hidden');
           }
@@ -469,7 +439,7 @@
                 domain: selectedDomain,
                 department: department,
                 role: role,
-                access_pin: pin
+                access_pin: password
               })
             });
 
@@ -488,7 +458,7 @@
                 email_address: fullEmail,
                 department: department,
                 role: role,
-                access_pin: pin,
+                access_pin: password,
                 is_active: true
               }
             ]);
