@@ -16,13 +16,15 @@ window.AppState = {
   config: {
     supabaseUrl: 'https://cmbcijdgxpgrpcdqdnly.supabase.co',
     supabaseAnonKey: 'sb_publishable_Esyn9Spn0FlArc66d-ukmw_YIjNlKM4',
-    appsScriptUrl: 'https://script.google.com/macros/s/AKfycbwcLWoPYrJn4hddAh_CjQRYBgM_bitEYYI96Y0KiYNpDUSZtEEuWzhtDehg9srU6rR4/exec',
-    mailDomain: 'pulakchakma.info.mp'
+    appsScriptUrl: 'https://script.google.com/macros/s/AKfycbyF2jveAWmTwLgTMbX7dJia0H75miMBSj5oNt09_phaFAzZteI0CJva4gQKenLyGYCM/exec',
+    mailDomain: 'pulakchakma.info.mp',
+    mailDomains: ['pulakchakma.dev.cv', 'sec-a-bnsck27.info.mp']
   },
   supabase: null,
   realtimeChannel: null,
   pollInterval: null,
   currentUser: null,
+  domains: [],
   employees: [],
   messages: [],
   activeFolder: 'inbound',
@@ -58,18 +60,22 @@ function applyBrandingAssets() {
   if (LOGO_URL && LOGO_URL.trim() !== '') {
     const loginLogo = document.getElementById('login-brand-logo');
     const sidebarLogo = document.getElementById('sidebar-brand-logo');
-    const defaultDot = document.getElementById('sidebar-default-dot');
+    const loginSlot = document.getElementById('login-logo-slot');
+    const sidebarSlot = document.getElementById('sidebar-logo-slot');
+    const loginPlaceholder = document.getElementById('login-logo-placeholder');
+    const sidebarPlaceholder = document.getElementById('sidebar-logo-placeholder');
 
     if (loginLogo) {
       loginLogo.src = LOGO_URL.trim();
       loginLogo.classList.remove('hidden');
+      loginSlot?.classList.add('has-logo');
+      loginPlaceholder?.classList.add('hidden');
     }
     if (sidebarLogo) {
       sidebarLogo.src = LOGO_URL.trim();
       sidebarLogo.classList.remove('hidden');
-    }
-    if (defaultDot) {
-      defaultDot.classList.add('hidden');
+      sidebarSlot?.classList.add('has-logo');
+      sidebarPlaceholder?.classList.add('hidden');
     }
   }
 }
@@ -106,33 +112,31 @@ async function loadVercelEnvironment() {
   try {
     const res = await fetch('/api/config?t=' + Date.now());
     const text = await res.text();
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}: /api/config not found`);
-    }
-
-    let cfg;
-    try {
-      cfg = JSON.parse(text);
-    } catch (e) {
-      throw new Error('Invalid JSON from /api/config (check api/config.js syntax)');
-    }
+    const rawDomains = Array.isArray(cfg.mailDomains) && cfg.mailDomains.length > 0
+      ? cfg.mailDomains
+      : [(cfg.mailDomain || 'yourdomain.com').trim()];
 
     window.AppState.config = {
       supabaseUrl: (cfg.supabaseUrl || '').trim(),
       supabaseAnonKey: (cfg.supabaseAnonKey || '').trim(),
       appsScriptUrl: (cfg.appsScriptUrl || '').trim(),
-      mailDomain: (cfg.mailDomain || 'yourdomain.com').trim()
+      mailDomain: rawDomains[0],
+      mailDomains: rawDomains
     };
 
-    const domainText = `@${window.AppState.config.mailDomain}`;
+    window.AppState.domains = rawDomains.map((d) => ({
+      domain_name: d,
+      key_source: 'Vercel / Apps Script Secret'
+    }));
+
+    const domainText = rawDomains.length > 1
+      ? `${rawDomains.length} Active Domains`
+      : `@${window.AppState.config.mailDomain}`;
     const activeDomainTag = document.getElementById('active-domain-tag');
-    const hrDomainSuffix = document.getElementById('hr-domain-suffix');
     const loginEmailInput = document.getElementById('login-email');
 
     if (activeDomainTag) activeDomainTag.textContent = domainText;
-    if (hrDomainSuffix) hrDomainSuffix.textContent = domainText;
-    if (loginEmailInput) loginEmailInput.placeholder = `hr${domainText}`;
+    if (loginEmailInput) loginEmailInput.placeholder = `hr@${window.AppState.config.mailDomain}`;
 
     if (window.supabase && window.AppState.config.supabaseUrl && window.AppState.config.supabaseAnonKey) {
       window.AppState.supabase = window.supabase.createClient(
@@ -148,7 +152,7 @@ async function loadVercelEnvironment() {
       banner.textContent = 'Missing APPS_SCRIPT_URL in Vercel Environment Variables.';
       banner.className = 'alert-box error';
     } else {
-      banner.textContent = `Connected to ${window.AppState.config.mailDomain}`;
+      banner.textContent = `Connected: ${rawDomains.join(', ')}`;
       banner.className = 'alert-box success';
     }
   } catch (err) {
@@ -223,6 +227,9 @@ async function enterWorkspace() {
   document.getElementById('current-user-email').textContent = user.email_address;
   document.getElementById('current-user-role').textContent = user.role;
 
+  if (typeof window.syncDomains === 'function') {
+    await window.syncDomains();
+  }
   if (typeof window.syncEmployees === 'function') {
     await window.syncEmployees();
   }
@@ -260,6 +267,15 @@ function startLiveRealtimeStream() {
         () => {
           if (typeof window.syncEmployees === 'function') {
             window.syncEmployees();
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'mail_domains' },
+        () => {
+          if (typeof window.syncDomains === 'function') {
+            window.syncDomains();
           }
         }
       )
