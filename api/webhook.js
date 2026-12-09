@@ -43,10 +43,6 @@ module.exports = async function handler(req, res) {
 
     let bodyHtml = mail.html || (mail.text ? mail.text.replace(/\n/g, '<br>') : '');
 
-    // Fetch full inbound email content from Resend Receiving API
-    if (!bodyHtml && emailId && resendApiKey) {
-    let bodyHtml = mail.html || mail.text || '';
-
     // Fetch full inbound email body from Resend Receiving API if not included in webhook payload
     if (!bodyHtml && emailId && resendApiKey) {
       const endpoints = [
