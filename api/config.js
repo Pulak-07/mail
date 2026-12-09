@@ -40,7 +40,7 @@ module.exports = function handler(req, res) {
     supabaseUrl: (process.env.SUPABASE_URL || 'https://cmbcijdgxpgrpcdqdnly.supabase.co').trim(),
     supabaseAnonKey: (process.env.SUPABASE_ANON_KEY || 'sb_publishable_Esyn9Spn0FlArc66d-ukmw_YIjNlKM4').trim(),
     appsScriptUrl: (process.env.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/AKfycbyF2jveAWmTwLgTMbX7dJia0H75miMBSj5oNt09_phaFAzZteI0CJva4gQKenLyGYCM/exec').trim(),
-    mailDomain: mailDomains[0] || 'pulakchakma.info.mp', 'pulakchakma.dev.cv', 'sec-a-bnsck27.info.mp',
+    mailDomain: mailDomains[0] || 'pulakchakma.info.mp, pulakchakma.dev.cv, sec-a-bnsck27.info.mp',
     mailDomains: mailDomains
   });
 };
