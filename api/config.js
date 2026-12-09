@@ -1,18 +1,11 @@
 /**
  * ============================================================================
  * VERCEL SERVERLESS CONFIG ENDPOINT (/api/config)
- * Reads environment variables securely set in Vercel Project Settings -> Secrets
- * Never hardcode API keys or URLs in frontend JavaScript files.
+ * Uses CommonJS module.exports so it runs on Vercel without package.json
  * ============================================================================
- * Required Vercel Environment Variables:
- *   - SUPABASE_URL
- *   - SUPABASE_ANON_KEY
- *   - APPS_SCRIPT_URL
- *   - MAIL_DOMAIN
  */
-
-export default function handler(req, res) {
-  // Prevent caching of environment config
+module.exports = function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 
   if (req.method !== 'GET') {
@@ -25,4 +18,4 @@ export default function handler(req, res) {
     appsScriptUrl: process.env.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/AKfycbwcLWoPYrJn4hddAh_CjQRYBgM_bitEYYI96Y0KiYNpDUSZtEEuWzhtDehg9srU6rR4/exec',
     mailDomain: process.env.MAIL_DOMAIN || 'pulakchakma.info.mp'
   });
-}
+};
