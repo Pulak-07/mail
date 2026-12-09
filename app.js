@@ -185,7 +185,7 @@ async function loadVercelEnvironment() {
     const loginEmailInput = document.getElementById('login-email');
 
     if (activeDomainTag) activeDomainTag.textContent = domainText;
-    if (loginEmailInput) loginEmailInput.placeholder = `hr@${window.AppState.config.mailDomain}`;
+
 
     if (window.supabase && window.AppState.config.supabaseUrl && window.AppState.config.supabaseAnonKey) {
       window.AppState.supabase = window.supabase.createClient(
