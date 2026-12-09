@@ -1,8 +1,10 @@
 /**
  * ============================================================================
  * HR MULTI-DOMAIN & EMPLOYEE MANAGEMENT SYSTEM (hr.js)
- * - Strictly enforces that ONLY users with role === 'hr' can add/remove domains
- *   (with separate Resend API keys) and add/terminate/delete employees.
+ * - Reads verified domains from Vercel Environment Secrets (MAIL_DOMAINS) &
+ *   Google Apps Script Properties (getDomains) so domains are managed in secrets.
+ * - Strictly enforces that ONLY users with role === 'hr' can add, terminate,
+ *   or permanently delete employees.
  * ============================================================================
  */
 
@@ -12,60 +14,50 @@ function isCurrentUserHr() {
 }
 
 /**
- * Sync Configured Domains & Masked Resend API Keys
+ * Sync Configured Domains from Vercel Secrets + Apps Script Properties
  */
 window.syncDomains = async function () {
-  try {
-    if (window.AppState.supabase) {
-      const { data, error } = await window.AppState.supabase
-        .from('mail_domains')
-        .select('id, domain_name, resend_api_key, is_active, created_at')
-        .order('created_at', { ascending: true });
+  const vercelDomains = (window.AppState.config.mailDomains || []).map((d) => ({
+    domain_name: d,
+    key_source: 'Vercel / Apps Script Secret'
+  }));
 
-      if (!error && data) {
-        window.AppState.domains = data.map((d) => {
-          const k = String(d.resend_api_key || '');
-          return {
-            id: d.id,
-            domain_name: d.domain_name,
-            api_key_masked: k.length > 8 ? `${k.slice(0, 5)}••••${k.slice(-4)}` : '••••••••',
-            is_active: d.is_active
-          };
-        });
+  try {
+    if (window.AppState.config.appsScriptUrl) {
+      const url = `${window.AppState.config.appsScriptUrl}?action=getDomains`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
+        // Merge Vercel secret domains and Apps Script secret domains without duplicates
+        const mergedMap = new Map();
+        vercelDomains.forEach((item) => mergedMap.set(item.domain_name, item));
+        json.data.forEach((item) => mergedMap.set(item.domain_name, item));
+        window.AppState.domains = Array.from(mergedMap.values());
         renderDomainControls();
         return;
       }
     }
-
-    const url = `${window.AppState.config.appsScriptUrl}?action=getDomains`;
-    const res = await fetch(url);
-    const json = await res.json();
-    if (json.status === 'success') {
-      window.AppState.domains = json.data || [];
-      renderDomainControls();
-    }
   } catch (err) {
-    console.error('Domain sync error:', err);
+    console.error('Domain sync fallback to Vercel secrets:', err);
   }
+
+  window.AppState.domains = vercelDomains.length > 0
+    ? vercelDomains
+    : [{ domain_name: window.AppState.config.mailDomain || 'yourdomain.com', key_source: 'Default' }];
+  renderDomainControls();
 };
 
 /**
- * Render Domain Dropdown & Active Domains List inside HR Modal
+ * Render Domain Dropdown & Active Secret Domains List inside HR Modal
  */
 function renderDomainControls() {
   const select = document.getElementById('hr-domain-select');
   const listContainer = document.getElementById('hr-domains-list');
   const activeDomainTag = document.getElementById('active-domain-tag');
-  const isHr = isCurrentUserHr();
 
-  let domains = (window.AppState.domains || []).filter((d) => d.is_active !== false);
+  const domains = window.AppState.domains || [];
 
-  // Fallback to Vercel default domain if mail_domains table is empty
-  if (domains.length === 0 && window.AppState.config.mailDomain) {
-    domains = [{ id: 'default', domain_name: window.AppState.config.mailDomain, api_key_masked: 'Default Env Key' }];
-  }
-
-  if (activeDomainTag) {
+  if (activeDomainTag && domains.length > 0) {
     activeDomainTag.textContent =
       domains.length > 1 ? `${domains.length} Active Domains` : `@${domains[0].domain_name}`;
   }
@@ -78,46 +70,15 @@ function renderDomainControls() {
 
   if (listContainer) {
     listContainer.innerHTML = domains
-      .map((d) => {
-        const removeBtn =
-          isHr && d.id !== 'default'
-            ? `<button type="button" class="btn-danger-sm" style="padding:2px 6px;font-size:11px;" data-remove-domain-id="${d.id}" data-domain-name="${d.domain_name}">&times;</button>`
-            : '';
-        return `
+      .map(
+        (d) => `
           <div class="domain-item-pill">
             <strong>@${d.domain_name}</strong>
-            <span style="font-family:var(--font-mono);color:var(--text-muted);">${d.api_key_masked}</span>
-            ${removeBtn}
+            <span style="font-family:var(--font-mono);color:var(--text-muted);">${d.key_source}</span>
           </div>
-        `;
-      })
+        `
+      )
       .join('');
-
-    if (isHr) {
-      listContainer.querySelectorAll('button[data-remove-domain-id]').forEach((btn) => {
-        btn.addEventListener('click', () => removeDomain(btn.dataset.removeDomainId, btn.dataset.domainName));
-      });
-    }
-  }
-}
-
-async function removeDomain(id, domainName) {
-  if (!isCurrentUserHr()) return;
-  try {
-    const res = await fetch(window.AppState.config.appsScriptUrl, {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'removeDomain',
-        actorId: window.AppState.currentUser.id,
-        id: id
-      })
-    });
-    const result = await res.json();
-    if (result.status !== 'success') throw new Error(result.message || 'Failed to remove domain');
-    window.showToast(`Removed domain @${domainName}`);
-    await window.syncDomains();
-  } catch (err) {
-    window.showToast(err.message);
   }
 }
 
@@ -177,11 +138,11 @@ function renderEmployeeTable() {
         ? `<span class="status-badge-active">Active</span>`
         : `<span class="status-badge-terminated">Terminated</span>`;
 
-      let actionHtml = `<span style="color:#94a3b8;font-size:12px;">HR Only</span>`;
+      let actionHtml = `<span style="color:var(--text-muted);font-size:12px;">HR Only</span>`;
 
       if (isHr) {
         if (isSelf) {
-          actionHtml = `<span style="color:#94a3b8;font-size:12px;">Current HR Session</span>`;
+          actionHtml = `<span style="color:var(--text-muted);font-size:12px;">Current HR Session</span>`;
         } else {
           const terminateBtn = isActive
             ? `<button class="btn-warning-sm" data-terminate-id="${emp.id}" data-next-state="false" data-emp-name="${emp.employee_name}">Terminate</button>`
@@ -194,7 +155,7 @@ function renderEmployeeTable() {
       }
 
       return `
-        <tr style="${!isActive ? 'opacity: 0.72; background: #fffafb;' : ''}">
+        <tr style="${!isActive ? 'opacity: 0.68;' : ''}">
           <td><strong>${emp.employee_name}</strong></td>
           <td style="font-family:var(--font-mono);font-size:12px;">${emp.email_address}</td>
           <td>${emp.department || 'General'} · <span class="user-role-tag">${emp.role}</span></td>
@@ -297,21 +258,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const openHrBtn = document.getElementById('open-hr-btn');
   const closeHrBtn = document.getElementById('close-hr-btn');
   const addForm = document.getElementById('hr-add-employee-form');
-  const addDomainForm = document.getElementById('hr-add-domain-form');
-  const domainManagerBox = document.getElementById('hr-domain-manager');
   const permissionBanner = document.getElementById('hr-permission-banner');
 
   openHrBtn.addEventListener('click', async () => {
     const isHr = isCurrentUserHr();
     addForm.style.display = isHr ? 'grid' : 'none';
-    if (domainManagerBox) domainManagerBox.style.display = isHr ? 'block' : 'none';
 
     if (isHr) {
-      permissionBanner.textContent = 'HR Mode Active: Manage multiple domains with separate Resend API keys, and add/terminate/delete employees.';
+      permissionBanner.textContent = 'HR Mode Active: Domains are synced from your Vercel & Apps Script Secrets.';
       permissionBanner.className = 'alert-box info';
       permissionBanner.classList.remove('hidden');
     } else {
-      permissionBanner.textContent = 'Read-Only Directory: Only users with the HR role can manage domains or employee accounts.';
+      permissionBanner.textContent = 'Read-Only Directory: Only users with the HR role can manage employee accounts.';
       permissionBanner.className = 'alert-box error';
       permissionBanner.classList.remove('hidden');
     }
@@ -327,51 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /**
-   * Add New Domain + Dedicated Resend API Key (HR Only)
-   */
-  if (addDomainForm) {
-    addDomainForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!isCurrentUserHr()) return;
-
-      const domainName = document.getElementById('hr-new-domain-name').value.trim();
-      const apiKey = document.getElementById('hr-new-domain-key').value.trim();
-      const btn = document.getElementById('hr-add-domain-btn');
-      const feedback = document.getElementById('hr-feedback');
-
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
-      feedback.classList.add('hidden');
-
-      try {
-        const res = await fetch(window.AppState.config.appsScriptUrl, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'addDomain',
-            actorId: window.AppState.currentUser.id,
-            domain_name: domainName,
-            resend_api_key: apiKey
-          })
-        });
-        const result = await res.json();
-        if (result.status !== 'success') throw new Error(result.message || 'Failed to add domain');
-
-        addDomainForm.reset();
-        window.showToast(`Added domain @${domainName}`);
-        await window.syncDomains();
-      } catch (err) {
-        feedback.textContent = err.message;
-        feedback.className = 'alert-box error';
-        feedback.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '+ Add Domain';
-      }
-    });
-  }
-
-  /**
-   * Add New Employee & Auto-Provision Email ID on Selected Domain (HR Only)
+   * Add New Employee & Auto-Provision Email ID on Selected Secret Domain (HR Only)
    */
   addForm.addEventListener('submit', async (e) => {
     e.preventDefault();
