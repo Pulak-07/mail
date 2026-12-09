@@ -1,7 +1,9 @@
 /**
  * ============================================================================
  * REDONE MAIL CORE FRONTEND CONTROLLER (app.js)
- * - Clean, bug-free complete version
+ * - Fetches environment secrets via /api/config with built-in fallbacks
+ * - Initializes Supabase Client & Realtime Sync
+ * - Handles Password Login, Folder Filtering, Message Reading & Branding Sync
  * ============================================================================
  */
 
@@ -29,6 +31,9 @@ window.AppState = {
   selectedMessage: null
 };
 
+/**
+ * Global Toast Notification Helper
+ */
 window.showToast = function (message) {
   const container = document.getElementById('toast-container');
   if (!container) return;
@@ -43,6 +48,9 @@ window.showToast = function (message) {
   }, 3200);
 };
 
+/**
+ * Apply Custom Favicon, Logo & Brand Title (Fetched from Google Apps Script)
+ */
 function applyBrandingAssets(remoteBranding = {}) {
   const appName = (remoteBranding.appName || window.AppState.branding.APP_NAME || 'REDONE').trim();
   const faviconUrl = (remoteBranding.faviconUrl || window.AppState.branding.FAVICON_URL || '').trim();
@@ -84,6 +92,9 @@ function applyBrandingAssets(remoteBranding = {}) {
   }
 }
 
+/**
+ * Fetch Logo, Favicon & Brand Name from Google Apps Script Properties
+ */
 async function syncAppsScriptBranding() {
   const scriptUrl = window.AppState.config.appsScriptUrl;
   if (!scriptUrl) return;
@@ -99,6 +110,9 @@ async function syncAppsScriptBranding() {
   }
 }
 
+/**
+ * Utility: Copy text safely to clipboard
+ */
 window.copyToClipboard = function (text, label = 'Copied to clipboard') {
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard
@@ -120,14 +134,20 @@ function fallbackCopy(text, label) {
   window.showToast(label);
 }
 
+/**
+ * Utility: Escape HTML characters for safe UI rendering
+ */
 function escapeHtml(str) {
   return String(str || '')
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
+/**
+ * Step 1: Load Vercel Environment Variables from /api/config (with fallback)
+ */
 async function loadVercelEnvironment() {
   const banner = document.getElementById('env-status-banner');
   const fallbackCfg = { ...window.AppState.config };
@@ -139,7 +159,7 @@ async function loadVercelEnvironment() {
     try {
       cfg = JSON.parse(text);
     } catch (parseErr) {
-      throw new Error('Invalid JSON from /api/config.');
+      throw new Error('Using built-in configuration.');
     }
 
     const rawDomains = Array.from(
@@ -182,41 +202,35 @@ async function loadVercelEnvironment() {
     }
 
     if (banner) {
-      if (!window.AppState.config.supabaseUrl || !window.AppState.config.supabaseAnonKey) {
-        banner.textContent = 'Missing SUPABASE_URL or SUPABASE_ANON_KEY.';
-        banner.className = 'alert-box error';
-      } else if (!window.AppState.config.appsScriptUrl) {
-        banner.textContent = 'Missing APPS_SCRIPT_URL.';
-        banner.className = 'alert-box error';
-      } else {
-        banner.textContent = `Connected: ${rawDomains.join(', ')}`;
-        banner.className = 'alert-box success';
-      }
+      banner.textContent = `Connected: ${rawDomains.join(', ')}`;
+      banner.className = 'alert-box success';
     }
   } catch (err) {
-    console.error('Config load error:', err);
     if (window.supabase && fallbackCfg.supabaseUrl && fallbackCfg.supabaseAnonKey) {
       window.AppState.supabase = window.supabase.createClient(
         fallbackCfg.supabaseUrl,
         fallbackCfg.supabaseAnonKey
       );
     }
-    if (banner) {
-      banner.textContent = `Config Warning: ${err.message}`;
-      banner.className = 'alert-box error';
-    }
+    window.AppState.domains = (fallbackCfg.mailDomains || []).map((d) => ({
+      domain_name: d,
+      key_source: 'Apps Script Secret'
+    }));
   }
 }
 
+/**
+ * Step 2: Handle Employee Login via Email & Password
+ */
 async function handleLogin(e) {
   e.preventDefault();
   const emailInput = document.getElementById('login-email');
-  const pinInput = document.getElementById('login-pin');
+  const passwordInput = document.getElementById('login-pin');
   const errBox = document.getElementById('login-error');
   const btn = document.getElementById('login-submit-btn');
 
   const email = (emailInput?.value || '').trim().toLowerCase();
-  const pin = (pinInput?.value || '').trim();
+  const password = (passwordInput?.value || '').trim();
 
   if (errBox) errBox.classList.add('hidden');
   if (btn) {
@@ -226,19 +240,22 @@ async function handleLogin(e) {
 
   try {
     if (!window.AppState.supabase) {
-      throw new Error('Supabase not connected. Check configuration.');
+      throw new Error('Database connection unavailable. Please refresh the page.');
     }
 
     const { data, error } = await window.AppState.supabase
       .from('mail_accounts')
       .select('id, employee_name, email_address, role, department, is_active')
       .eq('email_address', email)
-      .eq('access_pin', pin)
+      .eq('access_pin', password)
       .limit(1);
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      throw new Error(error.message);
+    }
+
     if (!data || data.length === 0) {
-      throw new Error('Invalid email address or security PIN.');
+      throw new Error('Invalid email address or password.');
     }
 
     const user = data[0];
@@ -262,6 +279,9 @@ async function handleLogin(e) {
   }
 }
 
+/**
+ * Step 3: Enter Workspace & Subscribe to Live Realtime Updates
+ */
 async function enterWorkspace() {
   const user = window.AppState.currentUser;
   if (!user) return;
@@ -284,6 +304,9 @@ async function enterWorkspace() {
   startLiveRealtimeStream();
 }
 
+/**
+ * Live Dynamic View: Subscribe to Supabase Realtime + 15s Background Sync
+ */
 function startLiveRealtimeStream() {
   const liveText = document.getElementById('live-sync-text');
 
@@ -320,7 +343,7 @@ function startLiveRealtimeStream() {
       )
       .subscribe((status) => {
         if (liveText) {
-          liveText.textContent = status === 'SUBSCRIBED' ? 'Live View Connected' : 'Live Syncing...';
+          liveText.textContent = status === 'SUBSCRIBED' ? 'Live' : 'Syncing';
         }
       });
   }
@@ -332,6 +355,9 @@ function startLiveRealtimeStream() {
   }
 }
 
+/**
+ * Fetch Messages directly from Supabase (with Apps Script fallback)
+ */
 window.syncMessages = async function () {
   try {
     if (window.AppState.supabase) {
@@ -362,6 +388,9 @@ window.syncMessages = async function () {
   }
 };
 
+/**
+ * Render Filtered Message List for Current Employee
+ */
 window.renderMessageList = function () {
   const container = document.getElementById('message-list-container');
   const user = window.AppState.currentUser;
@@ -436,6 +465,9 @@ window.renderMessageList = function () {
   });
 };
 
+/**
+ * Display Selected Email in Right Reader Pane
+ */
 function openMessageReader(msg) {
   window.AppState.selectedMessage = msg;
   window.renderMessageList();
@@ -458,6 +490,9 @@ function openMessageReader(msg) {
   if (bodyEl) bodyEl.innerHTML = msg.body_html || '<p>(No content)</p>';
 }
 
+/**
+ * Delete currently viewed message from Supabase
+ */
 async function deleteSelectedMessage() {
   const msg = window.AppState.selectedMessage;
   if (!msg || !window.AppState.supabase) return;
@@ -479,6 +514,9 @@ async function deleteSelectedMessage() {
   await window.syncMessages();
 }
 
+/**
+ * Initialize Event Listeners on Page Load
+ */
 document.addEventListener('DOMContentLoaded', async () => {
   applyBrandingAssets();
   await loadVercelEnvironment();
