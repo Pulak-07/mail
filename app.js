@@ -3,7 +3,7 @@
  * TEAMMAIL CORE FRONTEND CONTROLLER (app.js)
  * - Fetches Vercel Environment Secrets via /api/config
  * - Initializes Supabase Client (using SUPABASE_URL & SUPABASE_ANON_KEY)
- * - Handles Login, Folder Filtering (Inbox/Sent), and Message Reading
+ * - Handles Login, Live Realtime Sync, Folder Filtering, and Message Reading
  * ============================================================================
  */
 
@@ -21,11 +21,27 @@ window.AppState = {
   },
   supabase: null,
   realtimeChannel: null,
+  pollInterval: null,
   currentUser: null,
   employees: [],
   messages: [],
   activeFolder: 'inbound',
   selectedMessage: null
+};
+
+/**
+ * Global Toast Notification Helper
+ */
+window.showToast = function (message) {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.remove();
+  }, 3500);
 };
 
 /**
@@ -72,6 +88,128 @@ window.copyToClipboard = function (text, label = 'Copied to clipboard') {
 };
 
 /**
+ * Utility: Escape HTML characters for safe UI rendering
+ */
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Step 1: Load Vercel Environment Variables from /api/config
+ */
+async function loadVercelEnvironment() {
+  const banner = document.getElementById('env-status-banner');
+  try {
+    const res = await fetch('/api/config?t=' + Date.now());
+    const text = await res.text();
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: /api/config not found`);
+    }
+
+    let cfg;
+    try {
+      cfg = JSON.parse(text);
+    } catch (e) {
+      throw new Error('Invalid JSON from /api/config (check api/config.js syntax)');
+    }
+
+    window.AppState.config = {
+      supabaseUrl: (cfg.supabaseUrl || '').trim(),
+      supabaseAnonKey: (cfg.supabaseAnonKey || '').trim(),
+      appsScriptUrl: (cfg.appsScriptUrl || '').trim(),
+      mailDomain: (cfg.mailDomain || 'yourdomain.com').trim()
+    };
+
+    const domainText = `@${window.AppState.config.mailDomain}`;
+    const activeDomainTag = document.getElementById('active-domain-tag');
+    const hrDomainSuffix = document.getElementById('hr-domain-suffix');
+    const loginEmailInput = document.getElementById('login-email');
+
+    if (activeDomainTag) activeDomainTag.textContent = domainText;
+    if (hrDomainSuffix) hrDomainSuffix.textContent = domainText;
+    if (loginEmailInput) loginEmailInput.placeholder = `hr${domainText}`;
+
+    if (window.supabase && window.AppState.config.supabaseUrl && window.AppState.config.supabaseAnonKey) {
+      window.AppState.supabase = window.supabase.createClient(
+        window.AppState.config.supabaseUrl,
+        window.AppState.config.supabaseAnonKey
+      );
+    }
+
+    if (!window.AppState.config.supabaseUrl || !window.AppState.config.supabaseAnonKey) {
+      banner.textContent = 'Missing SUPABASE_URL or SUPABASE_ANON_KEY in Vercel Environment Variables.';
+      banner.className = 'alert-box error';
+    } else if (!window.AppState.config.appsScriptUrl) {
+      banner.textContent = 'Missing APPS_SCRIPT_URL in Vercel Environment Variables.';
+      banner.className = 'alert-box error';
+    } else {
+      banner.textContent = `Connected to ${window.AppState.config.mailDomain}`;
+      banner.className = 'alert-box success';
+    }
+  } catch (err) {
+    console.error('Config load error:', err);
+    banner.textContent = `Config Error: ${err.message}`;
+    banner.className = 'alert-box error';
+  }
+}
+
+/**
+ * Step 2: Handle Employee Login directly via Supabase (fast & zero CORS issues)
+ */
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pin = document.getElementById('login-pin').value.trim();
+  const errBox = document.getElementById('login-error');
+  const btn = document.getElementById('login-submit-btn');
+
+  errBox.classList.add('hidden');
+  btn.disabled = true;
+  btn.textContent = 'Authenticating...';
+
+  try {
+    if (!window.AppState.supabase) {
+      throw new Error('Supabase not connected. Check Vercel Environment Variables & redeploy.');
+    }
+
+    const { data, error } = await window.AppState.supabase
+      .from('mail_accounts')
+      .select('id, employee_name, email_address, role, department, is_active')
+      .eq('email_address', email)
+      .eq('access_pin', pin)
+      .limit(1);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (!data || data.length === 0) {
+      throw new Error('Invalid company email address or security PIN.');
+    }
+
+    const user = data[0];
+    if (user.is_active === false) {
+      throw new Error('Your account has been terminated by HR.');
+    }
+
+    window.AppState.currentUser = user;
+    sessionStorage.setItem('teammail_user', JSON.stringify(user));
+    enterWorkspace();
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Sign In to Mailbox';
+  }
+}
+
+/**
  * Step 3: Enter Workspace & Sync Data + Subscribe to Live Realtime Updates
  */
 async function enterWorkspace() {
@@ -85,10 +223,10 @@ async function enterWorkspace() {
   document.getElementById('current-user-email').textContent = user.email_address;
   document.getElementById('current-user-role').textContent = user.role;
 
-  await Promise.all([
-    window.syncEmployees(),
-    window.syncMessages()
-  ]);
+  if (typeof window.syncEmployees === 'function') {
+    await window.syncEmployees();
+  }
+  await window.syncMessages();
 
   startLiveRealtimeStream();
 }
@@ -120,7 +258,9 @@ function startLiveRealtimeStream() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'mail_accounts' },
         () => {
-          window.syncEmployees();
+          if (typeof window.syncEmployees === 'function') {
+            window.syncEmployees();
+          }
         }
       )
       .subscribe((status) => {
@@ -130,7 +270,6 @@ function startLiveRealtimeStream() {
       });
   }
 
-  // Fallback polling every 15s to guarantee live freshness
   if (!window.AppState.pollInterval) {
     window.AppState.pollInterval = setInterval(() => {
       if (window.AppState.currentUser) {
@@ -138,63 +277,6 @@ function startLiveRealtimeStream() {
       }
     }, 15000);
   }
-}
-
-/**
- * Step 2: Handle Employee Login via Apps Script API
- */
-async function handleLogin(e) {
-  e.preventDefault();
-  const email = document.getElementById('login-email').value.trim();
-  const pin = document.getElementById('login-pin').value.trim();
-  const errBox = document.getElementById('login-error');
-  const btn = document.getElementById('login-submit-btn');
-
-  errBox.classList.add('hidden');
-  btn.disabled = true;
-  btn.textContent = 'Authenticating...';
-
-  try {
-    const res = await fetch(window.AppState.config.appsScriptUrl, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'login', email, pin })
-    });
-    const data = await res.json();
-
-    if (data.status !== 'success') {
-      throw new Error(data.message || 'Login failed');
-    }
-
-    window.AppState.currentUser = data.user;
-    sessionStorage.setItem('teammail_user', JSON.stringify(data.user));
-    enterWorkspace();
-  } catch (err) {
-    errBox.textContent = err.message;
-    errBox.classList.remove('hidden');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Sign In to Mailbox';
-  }
-}
-
-/**
- * Step 3: Enter Workspace & Sync Data
- */
-async function enterWorkspace() {
-  const user = window.AppState.currentUser;
-  if (!user) return;
-
-  document.getElementById('login-view').classList.add('hidden');
-  document.getElementById('workspace-view').classList.remove('hidden');
-
-  document.getElementById('current-user-name').textContent = user.employee_name;
-  document.getElementById('current-user-email').textContent = user.email_address;
-  document.getElementById('current-user-role').textContent = user.role;
-
-  await Promise.all([
-    window.syncEmployees(),
-    window.syncMessages()
-  ]);
 }
 
 /**
@@ -216,7 +298,6 @@ window.syncMessages = async function () {
       }
     }
 
-    // Fallback to Apps Script GET endpoint
     const url = `${window.AppState.config.appsScriptUrl}?action=getMessages`;
     const res = await fetch(url);
     const json = await res.json();
@@ -226,7 +307,6 @@ window.syncMessages = async function () {
     }
   } catch (err) {
     console.error('Sync messages error:', err);
-    window.showToast('Failed to sync messages.');
   }
 };
 
@@ -239,7 +319,6 @@ window.renderMessageList = function () {
   const user = window.AppState.currentUser;
   const folder = window.AppState.activeFolder;
 
-  // Filter messages relevant to logged-in user (Admins/HR can see all in 'all' tab)
   const userInbox = window.AppState.messages.filter(
     (m) => m.direction === 'inbound' && m.recipient.toLowerCase() === user.email_address.toLowerCase()
   );
@@ -290,7 +369,6 @@ window.renderMessageList = function () {
     })
     .join('');
 
-  // Attach click handlers
   container.querySelectorAll('.message-item').forEach((el) => {
     el.addEventListener('click', () => {
       const msg = window.AppState.messages.find((m) => m.id === el.dataset.id);
@@ -317,24 +395,46 @@ function openMessageReader(msg) {
   document.getElementById('reader-body').innerHTML = msg.body_html || '<p>(No content)</p>';
 }
 
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+/**
+ * Delete currently viewed message from Supabase
+ */
+async function deleteSelectedMessage() {
+  const msg = window.AppState.selectedMessage;
+  if (!msg || !window.AppState.supabase) return;
+
+  const { error } = await window.AppState.supabase
+    .from('messages')
+    .delete()
+    .eq('id', msg.id);
+
+  if (error) {
+    window.showToast('Failed to delete message');
+    return;
+  }
+
+  window.AppState.selectedMessage = null;
+  document.getElementById('reader-content').classList.add('hidden');
+  document.getElementById('reader-empty').classList.remove('hidden');
+  window.showToast('Message deleted');
+  await window.syncMessages();
 }
 
 /**
- * Bootstrap Event Listeners on DOM Ready
+ * Initialize Event Listeners on Page Load
  */
 document.addEventListener('DOMContentLoaded', async () => {
   applyBrandingAssets();
   await loadVercelEnvironment();
 
-  // Restore session if active
+  // Restore existing session if user already logged in
   const savedUser = sessionStorage.getItem('teammail_user');
   if (savedUser) {
-    window.AppState.currentUser = JSON.parse(savedUser);
-    enterWorkspace();
+    try {
+      window.AppState.currentUser = JSON.parse(savedUser);
+      enterWorkspace();
+    } catch (e) {
+      sessionStorage.removeItem('teammail_user');
+    }
   }
 
   document.getElementById('login-form').addEventListener('submit', handleLogin);
@@ -342,67 +442,59 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('logout-btn').addEventListener('click', () => {
     sessionStorage.removeItem('teammail_user');
     window.AppState.currentUser = null;
-    if (window.AppState.realtimeChannel && window.AppState.supabase) {
-      window.AppState.supabase.removeChannel(window.AppState.realtimeChannel);
-      window.AppState.realtimeChannel = null;
+    if (window.AppState.pollInterval) {
+      clearInterval(window.AppState.pollInterval);
+      window.AppState.pollInterval = null;
     }
     document.getElementById('workspace-view').classList.add('hidden');
     document.getElementById('login-view').classList.remove('hidden');
   });
 
-  // Copy Current User Email ID
-  document.getElementById('copy-my-email-btn').addEventListener('click', () => {
-    if (window.AppState.currentUser) {
-      window.copyToClipboard(
-        window.AppState.currentUser.email_address,
-        `Copied ${window.AppState.currentUser.email_address}`
-      );
-    }
-  });
-
-  // Copy Sender Email from Reader
-  document.getElementById('copy-sender-btn').addEventListener('click', () => {
-    const msg = window.AppState.selectedMessage;
-    if (msg) {
-      window.copyToClipboard(msg.sender, `Copied ${msg.sender}`);
-    }
-  });
-
-  // Delete Message from Supabase
-  document.getElementById('delete-msg-btn').addEventListener('click', async () => {
-    const msg = window.AppState.selectedMessage;
-    if (!msg) return;
-
-    try {
-      if (window.AppState.supabase) {
-        await window.AppState.supabase.from('messages').delete().eq('id', msg.id);
-      }
-      window.AppState.messages = window.AppState.messages.filter((m) => m.id !== msg.id);
-      window.AppState.selectedMessage = null;
-      document.getElementById('reader-content').classList.add('hidden');
-      document.getElementById('reader-empty').classList.remove('hidden');
-      renderMessageList();
-      window.showToast('Message deleted');
-    } catch (err) {
-      window.showToast('Could not delete message');
-    }
-  });
-
-  // Folder Navigation
+  // Folder switching (Inbox / Sent / All Team Mail)
   document.querySelectorAll('.nav-link[data-folder]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.nav-link[data-folder]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       window.AppState.activeFolder = btn.dataset.folder;
-      document.getElementById('folder-title').textContent = btn.querySelector('span').textContent;
+
+      const titles = { inbound: 'Inbox', outbound: 'Sent', all: 'All Team Mail' };
+      document.getElementById('folder-title').textContent = titles[btn.dataset.folder] || 'Mailbox';
       renderMessageList();
     });
   });
 
-  document.getElementById('refresh-mail-btn').addEventListener('click', () => {
-    window.syncMessages();
+  document.getElementById('mail-search-input').addEventListener('input', renderMessageList);
+
+  document.getElementById('refresh-mail-btn').addEventListener('click', async () => {
+    await window.syncMessages();
     window.showToast('Mailbox synced');
   });
 
-  document.getElementById('mail-search-input').addEventListener('input', renderMessageList);
+  document.getElementById('copy-my-email-btn').addEventListener('click', () => {
+    if (window.AppState.currentUser) {
+      window.copyToClipboard(window.AppState.currentUser.email_address, 'Your email ID copied!');
+    }
+  });
+
+  document.getElementById('copy-sender-btn').addEventListener('click', () => {
+    if (window.AppState.selectedMessage) {
+      window.copyToClipboard(window.AppState.selectedMessage.sender, 'Sender address copied!');
+    }
+  });
+
+  const deleteMsgBtn = document.getElementById('delete-msg-btn');
+  deleteMsgBtn.addEventListener('click', () => {
+    if (deleteMsgBtn.dataset.confirmed !== 'true') {
+      deleteMsgBtn.dataset.confirmed = 'true';
+      deleteMsgBtn.textContent = 'Confirm Delete?';
+      setTimeout(() => {
+        deleteMsgBtn.dataset.confirmed = 'false';
+        deleteMsgBtn.textContent = 'Delete';
+      }, 3000);
+      return;
+    }
+    deleteMsgBtn.dataset.confirmed = 'false';
+    deleteMsgBtn.textContent = 'Delete';
+    deleteSelectedMessage();
+  });
 });
