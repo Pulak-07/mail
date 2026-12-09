@@ -14,10 +14,10 @@ window.AppState = {
     LOGO_URL: ''     // e.g., 'https://yourdomain.com/logo.png'
   },
   config: {
-    supabaseUrl: '',
-    supabaseAnonKey: '',
-    appsScriptUrl: '',
-    mailDomain: 'yourdomain.com'
+    supabaseUrl: 'https://cmbcijdgxpgrpcdqdnly.supabase.co',
+    supabaseAnonKey: 'sb_publishable_Esyn9Spn0FlArc66d-ukmw_YIjNlKM4',
+    appsScriptUrl: 'https://script.google.com/macros/s/AKfycbwcLWoPYrJn4hddAh_CjQRYBgM_bitEYYI96Y0KiYNpDUSZtEEuWzhtDehg9srU6rR4/exec',
+    mailDomain: 'pulakchakma.info.mp'
   },
   supabase: null,
   realtimeChannel: null,
