@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="REDONE Mail" />
-  <title>REDONE </title>
+  <title>REDONE Mail — Workspace</title>
 
-  <!-- Dynamic Favicon, Apple Touch Icon & Embedded PWA Manifest (Zero 404s) -->
+  <!-- Dynamic Favicon, Apple Touch Icon & Embedded PWA Manifest -->
   <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%238b5cf6'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%2309090b'/%3E%3Crect x='1.5' y='1.5' width='61' height='61' rx='16.5' fill='none' stroke='url(%23g)' stroke-width='2.5'/%3E%3Cpath d='M19 17h18c6.6 0 12 5.4 12 12 0 5.1-3.2 9.5-7.8 11.2L49 48H38.5l-6.8-8H27v8h-8V17zm8 7v9.5h9.5c2.6 0 4.8-2.1 4.8-4.8S39.1 24 36.5 24H27z' fill='%23ffffff'/%3E%3Ccircle cx='46' cy='18' r='4.2' fill='%23a78bfa'/%3E%3C/svg%3E" />
   <link id="app-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='42' fill='%2309090b'/%3E%3Cpath d='M52 46h52c18.2 0 33 14.8 33 33 0 14.1-8.9 26.2-21.5 30.9L137 134h-29l-18.8-22H74v22H52V46zm22 19v28h29c7.7 0 14-6.3 14-14s-6.3-14-14-14H74z' fill='%23ffffff'/%3E%3Ccircle cx='128' cy='50' r='10' fill='%238b5cf6'/%3E%3C/svg%3E" />
   <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22REDONE%20Mail%22%2C%22short_name%22%3A%22REDONE%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23050508%22%2C%22theme_color%22%3A%22%2309090b%22%7D" />
 
-  <!-- Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
+  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -24,9 +24,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
-    /* ==========================================================================
-       1. DESIGN SYSTEM TOKENS — OBSIDIAN, FROSTED GLASS & VIOLET LUMEN
-       ========================================================================== */
     :root {
       --bg-base: #050508;
       --bg-panel: rgba(13, 13, 19, 0.76);
@@ -93,9 +90,7 @@
     .text-right { text-align: right; }
     .text-center { text-align: center; }
 
-    /* ==========================================================================
-       2. AMBIENT MESH & INTERACTIVE SPOTLIGHT
-       ========================================================================== */
+    /* AMBIENT STAGE */
     .ambient-stage {
       position: fixed;
       inset: 0;
@@ -160,9 +155,7 @@
       .glow-orb, .pulse-dot { animation: none; }
     }
 
-    /* ==========================================================================
-       3. DYNAMIC APPS SCRIPT BRANDING (LOGO + WORDMARK)
-       ========================================================================== */
+    /* BRAND LOCKUP */
     .brand-lockup {
       display: inline-flex;
       align-items: center;
@@ -226,9 +219,7 @@
       border: 1px solid rgba(139, 92, 246, 0.32);
     }
 
-    /* ==========================================================================
-       4. BUTTONS, INPUTS & ALERTS
-       ========================================================================== */
+    /* BUTTONS, INPUTS & ALERTS */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -405,9 +396,7 @@
       border: 1px solid rgba(239, 68, 68, 0.3);
     }
 
-    /* ==========================================================================
-       5. LOGIN VIEW (CENTERED FROSTED CARD)
-       ========================================================================== */
+    /* LOGIN VIEW */
     .login-wrapper {
       position: relative;
       z-index: 10;
@@ -452,14 +441,7 @@
       font-size: 23px;
       font-weight: 700;
       letter-spacing: -0.02em;
-      margin-bottom: 6px;
-    }
-
-    .subtitle {
-      font-size: 13.5px;
-      color: var(--text-secondary);
-      margin-bottom: 22px;
-      line-height: 1.5;
+      margin-bottom: 20px;
     }
 
     .login-footer-note {
@@ -471,9 +453,7 @@
       color: var(--text-muted);
     }
 
-    /* ==========================================================================
-       6. WORKSPACE 3-PANE ARCHITECTURE
-       ========================================================================== */
+    /* WORKSPACE 3-PANE ARCHITECTURE */
     .workspace {
       position: relative;
       z-index: 5;
@@ -483,7 +463,6 @@
       width: 100vw;
     }
 
-    /* LEFT SIDEBAR */
     .sidebar {
       background: rgba(10, 10, 15, 0.84);
       backdrop-filter: blur(22px);
@@ -655,7 +634,7 @@
     }
     .copy-email-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
 
-    /* MIDDLE PANE: MESSAGE STREAM */
+    /* MESSAGE LIST */
     .message-list-column {
       background: rgba(13, 13, 19, 0.65);
       backdrop-filter: blur(18px);
@@ -756,7 +735,7 @@
       font-size: 13px;
     }
 
-    /* RIGHT PANE: READER VIEW */
+    /* READER PANE */
     .message-reader-column {
       background: rgba(8, 8, 12, 0.45);
       display: flex;
@@ -856,9 +835,7 @@
       word-break: break-word;
     }
 
-    /* ==========================================================================
-       7. MODALS (COMPOSE & HR DIRECTORY)
-       ========================================================================== */
+    /* MODALS */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -934,7 +911,7 @@
 
     .hr-form-grid {
       display: grid;
-      grid-template-columns: 1.3fr 1.7fr 1fr 0.9fr 0.8fr auto;
+      grid-template-columns: 1.3fr 1.7fr 1fr 0.9fr 1fr auto;
       gap: 10px;
       background: rgba(255, 255, 255, 0.025);
       padding: 16px;
@@ -1034,9 +1011,6 @@
       to { transform: translateY(0); opacity: 1; }
     }
 
-    /* ==========================================================================
-       8. RESPONSIVE TABLET & MOBILE DRAWER
-       ========================================================================== */
     .sidebar-backdrop {
       display: none;
       position: fixed;
@@ -1094,7 +1068,6 @@
   <section id="login-view" class="login-wrapper">
     <div class="login-card">
       <div class="login-brand-header">
-        <!-- Apps Script Controlled Brand Lockup -->
         <div class="brand-lockup">
           <div id="login-logo-wrap" class="brand-icon-wrap">
             <svg id="login-default-svg" width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1111,39 +1084,31 @@
         <span class="apps-script-badge">BETA</span>
       </div>
 
-      <h1>Redone Workspace </h1>
-      <p class="subtitle"> </p>
+      <h1>Redone Workspace</h1>
 
-     <div id="env-status-banner" class="alert-box ">
-        Syncing 
-      </div>
+      <!-- Hidden status banner so app.js syncs silently without exposing domains -->
+      <div id="env-status-banner" class="alert-box info hidden" style="display: none;"></div>
 
       <form id="login-form">
         <div class="form-group">
           <label for="login-email">Your Assigned Mail Address</label>
-          <input type="email" id="login-email" class="input-field" placeholder="mail address" required autocomplete="email" />
+          <input type="email" id="login-email" class="input-field" placeholder="Enter your email address" required autocomplete="email" />
         </div>
 
-       <div class="form-group">
-  <label for="login-pin">Password</label>
-  <input
-    type="password"
-    id="login-pin"
-    placeholder="Enter your password"
-    autocomplete="current-password"
-    required
-  />
-</div>
+        <div class="form-group">
+          <label for="login-pin">Password</label>
+          <input type="password" id="login-pin" class="input-field" placeholder="Enter your password" required autocomplete="current-password" />
+        </div>
 
         <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
-          Login
+          Continue to Inbox
         </button>
       </form>
 
-      <div id="login-error" class="alert-box error hidden"></div>
+      <div id="login-error" class="alert-box error hidden" style="margin-top: 14px;"></div>
 
       <div class="login-footer-note">
-       Developed By <a href="pulakchakma.dev.cv"> pulak chakma </a>
+        Encrypted Team Communication Portal
       </div>
     </div>
   </section>
@@ -1155,7 +1120,6 @@
     <!-- SIDEBAR -->
     <aside id="app-sidebar" class="sidebar">
       <div class="sidebar-top">
-        <!-- Apps Script Controlled Brand Lockup -->
         <div class="brand-lockup">
           <div id="sidebar-logo-wrap" class="brand-icon-wrap">
             <svg id="sidebar-default-svg" width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1171,7 +1135,7 @@
         </div>
 
         <div class="sidebar-meta-row">
-          <div id="active-domain-tag" class="domain-chip">@yourdomain.com</div>
+          <div id="active-domain-tag" class="domain-chip">Workspace</div>
           <div class="live-status-pill" id="live-sync-indicator">
             <span class="pulse-dot"></span>
             <span id="live-sync-text">Live</span>
@@ -1343,7 +1307,7 @@
           <div class="form-group">
             <label for="hr-emp-prefix">Email Prefix &amp; Domain</label>
             <div class="domain-input-group">
-              <input type="text" id="hr-emp-prefix" class="input-field" placeholder="name" required />
+              <input type="text" id="hr-emp-prefix" class="input-field" placeholder="alex" required />
               <select id="hr-domain-select" class="domain-select-suffix"></select>
             </div>
           </div>
@@ -1363,15 +1327,9 @@
           </div>
 
           <div class="form-group">
-  <label for="hr-emp-pin">Account Password</label>
-  <input
-    type="password"
-    id="hr-emp-pin"
-    placeholder="Create a strong password"
-    autocomplete="new-password"
-    required
-  />
-</div>
+            <label for="hr-emp-pin">Password</label>
+            <input type="text" id="hr-emp-pin" class="input-field" placeholder="Account password" required />
+          </div>
 
           <div class="form-group">
             <label>&nbsp;</label>
