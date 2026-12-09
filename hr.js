@@ -1,17 +1,124 @@
 /**
  * ============================================================================
- * HR EMPLOYEE & MAILBOX MANAGEMENT SYSTEM (hr.js)
- * - Strictly enforces that ONLY users with role === 'hr' can add, terminate,
- *   reactivate, or permanently delete employee IDs.
+ * HR MULTI-DOMAIN & EMPLOYEE MANAGEMENT SYSTEM (hr.js)
+ * - Strictly enforces that ONLY users with role === 'hr' can add/remove domains
+ *   (with separate Resend API keys) and add/terminate/delete employees.
  * ============================================================================
  */
 
-/**
- * Helper: Check if currently logged-in user is HR
- */
 function isCurrentUserHr() {
   const user = window.AppState.currentUser;
   return Boolean(user && user.role === 'hr');
+}
+
+/**
+ * Sync Configured Domains & Masked Resend API Keys
+ */
+window.syncDomains = async function () {
+  try {
+    if (window.AppState.supabase) {
+      const { data, error } = await window.AppState.supabase
+        .from('mail_domains')
+        .select('id, domain_name, resend_api_key, is_active, created_at')
+        .order('created_at', { ascending: true });
+
+      if (!error && data) {
+        window.AppState.domains = data.map((d) => {
+          const k = String(d.resend_api_key || '');
+          return {
+            id: d.id,
+            domain_name: d.domain_name,
+            api_key_masked: k.length > 8 ? `${k.slice(0, 5)}••••${k.slice(-4)}` : '••••••••',
+            is_active: d.is_active
+          };
+        });
+        renderDomainControls();
+        return;
+      }
+    }
+
+    const url = `${window.AppState.config.appsScriptUrl}?action=getDomains`;
+    const res = await fetch(url);
+    const json = await res.json();
+    if (json.status === 'success') {
+      window.AppState.domains = json.data || [];
+      renderDomainControls();
+    }
+  } catch (err) {
+    console.error('Domain sync error:', err);
+  }
+};
+
+/**
+ * Render Domain Dropdown & Active Domains List inside HR Modal
+ */
+function renderDomainControls() {
+  const select = document.getElementById('hr-domain-select');
+  const listContainer = document.getElementById('hr-domains-list');
+  const activeDomainTag = document.getElementById('active-domain-tag');
+  const isHr = isCurrentUserHr();
+
+  let domains = (window.AppState.domains || []).filter((d) => d.is_active !== false);
+
+  // Fallback to Vercel default domain if mail_domains table is empty
+  if (domains.length === 0 && window.AppState.config.mailDomain) {
+    domains = [{ id: 'default', domain_name: window.AppState.config.mailDomain, api_key_masked: 'Default Env Key' }];
+  }
+
+  if (activeDomainTag) {
+    activeDomainTag.textContent =
+      domains.length > 1 ? `${domains.length} Active Domains` : `@${domains[0].domain_name}`;
+  }
+
+  if (select) {
+    select.innerHTML = domains
+      .map((d) => `<option value="${d.domain_name}">@${d.domain_name}</option>`)
+      .join('');
+  }
+
+  if (listContainer) {
+    listContainer.innerHTML = domains
+      .map((d) => {
+        const removeBtn =
+          isHr && d.id !== 'default'
+            ? `<button type="button" class="btn-danger-sm" style="padding:2px 6px;font-size:11px;" data-remove-domain-id="${d.id}" data-domain-name="${d.domain_name}">&times;</button>`
+            : '';
+        return `
+          <div class="domain-item-pill">
+            <strong>@${d.domain_name}</strong>
+            <span style="font-family:var(--font-mono);color:var(--text-muted);">${d.api_key_masked}</span>
+            ${removeBtn}
+          </div>
+        `;
+      })
+      .join('');
+
+    if (isHr) {
+      listContainer.querySelectorAll('button[data-remove-domain-id]').forEach((btn) => {
+        btn.addEventListener('click', () => removeDomain(btn.dataset.removeDomainId, btn.dataset.domainName));
+      });
+    }
+  }
+}
+
+async function removeDomain(id, domainName) {
+  if (!isCurrentUserHr()) return;
+  try {
+    const res = await fetch(window.AppState.config.appsScriptUrl, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'removeDomain',
+        actorId: window.AppState.currentUser.id,
+        id: id
+      })
+    });
+    const result = await res.json();
+    if (result.status !== 'success') throw new Error(result.message || 'Failed to remove domain');
+    window.showToast(`Removed domain @${domainName}`);
+    await window.syncDomains();
+  } catch (err) {
+    window.showToast(err.message);
+  }
 }
 
 /**
@@ -32,7 +139,6 @@ window.syncEmployees = async function () {
       }
     }
 
-    // Fallback to Apps Script GET endpoint
     const url = `${window.AppState.config.appsScriptUrl}?action=getEmployees`;
     const res = await fetch(url);
     const json = await res.json();
@@ -100,7 +206,6 @@ function renderEmployeeTable() {
     .join('');
 
   if (isHr) {
-    // Attach Terminate / Reactivate listeners
     tbody.querySelectorAll('button[data-terminate-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextActive = btn.dataset.nextState === 'true';
@@ -108,7 +213,6 @@ function renderEmployeeTable() {
       });
     });
 
-    // Attach Permanent Delete listeners (Two-step inline confirmation)
     tbody.querySelectorAll('button[data-delete-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.confirmed !== 'true') {
@@ -128,9 +232,6 @@ function renderEmployeeTable() {
   }
 }
 
-/**
- * Terminate or Reactivate Employee (Revokes/Restores login access immediately)
- */
 async function toggleTerminateEmployee(id, name, isActive) {
   if (!isCurrentUserHr()) return;
   const feedback = document.getElementById('hr-feedback');
@@ -162,9 +263,6 @@ async function toggleTerminateEmployee(id, name, isActive) {
   }
 }
 
-/**
- * Permanently Delete Employee ID via Apps Script API
- */
 async function removeEmployee(id, name) {
   if (!isCurrentUserHr()) return;
   const feedback = document.getElementById('hr-feedback');
@@ -199,23 +297,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const openHrBtn = document.getElementById('open-hr-btn');
   const closeHrBtn = document.getElementById('close-hr-btn');
   const addForm = document.getElementById('hr-add-employee-form');
+  const addDomainForm = document.getElementById('hr-add-domain-form');
+  const domainManagerBox = document.getElementById('hr-domain-manager');
   const permissionBanner = document.getElementById('hr-permission-banner');
 
-  openHrBtn.addEventListener('click', () => {
+  openHrBtn.addEventListener('click', async () => {
     const isHr = isCurrentUserHr();
     addForm.style.display = isHr ? 'grid' : 'none';
+    if (domainManagerBox) domainManagerBox.style.display = isHr ? 'block' : 'none';
 
     if (isHr) {
-      permissionBanner.textContent = 'HR Mode Active: You can create new employee IDs, terminate access, or delete accounts.';
+      permissionBanner.textContent = 'HR Mode Active: Manage multiple domains with separate Resend API keys, and add/terminate/delete employees.';
       permissionBanner.className = 'alert-box info';
       permissionBanner.classList.remove('hidden');
     } else {
-      permissionBanner.textContent = 'Read-Only Directory: Only users with the HR role can add, terminate, or delete employee accounts.';
+      permissionBanner.textContent = 'Read-Only Directory: Only users with the HR role can manage domains or employee accounts.';
       permissionBanner.className = 'alert-box error';
       permissionBanner.classList.remove('hidden');
     }
 
     document.getElementById('hr-feedback').classList.add('hidden');
+    await window.syncDomains();
     renderEmployeeTable();
     hrModal.classList.remove('hidden');
   });
@@ -225,7 +327,51 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /**
-   * Add New Employee & Auto-Provision Email ID (Only HR Permitted)
+   * Add New Domain + Dedicated Resend API Key (HR Only)
+   */
+  if (addDomainForm) {
+    addDomainForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isCurrentUserHr()) return;
+
+      const domainName = document.getElementById('hr-new-domain-name').value.trim();
+      const apiKey = document.getElementById('hr-new-domain-key').value.trim();
+      const btn = document.getElementById('hr-add-domain-btn');
+      const feedback = document.getElementById('hr-feedback');
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      feedback.classList.add('hidden');
+
+      try {
+        const res = await fetch(window.AppState.config.appsScriptUrl, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'addDomain',
+            actorId: window.AppState.currentUser.id,
+            domain_name: domainName,
+            resend_api_key: apiKey
+          })
+        });
+        const result = await res.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Failed to add domain');
+
+        addDomainForm.reset();
+        window.showToast(`Added domain @${domainName}`);
+        await window.syncDomains();
+      } catch (err) {
+        feedback.textContent = err.message;
+        feedback.className = 'alert-box error';
+        feedback.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Add Domain';
+      }
+    });
+  }
+
+  /**
+   * Add New Employee & Auto-Provision Email ID on Selected Domain (HR Only)
    */
   addForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -233,6 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const name = document.getElementById('hr-emp-name').value.trim();
     const prefix = document.getElementById('hr-emp-prefix').value.trim();
+    const selectedDomain = document.getElementById('hr-domain-select').value;
     const department = document.getElementById('hr-emp-dept').value.trim();
     const role = document.getElementById('hr-emp-role').value;
     const pin = document.getElementById('hr-emp-pin').value.trim();
@@ -252,6 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
           actorId: window.AppState.currentUser.id,
           employee_name: name,
           prefix: prefix,
+          domain: selectedDomain,
           department: department,
           role: role,
           access_pin: pin
@@ -265,7 +413,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       addForm.reset();
-      feedback.textContent = `New ID created: ${name} (${prefix}@${window.AppState.config.mailDomain})`;
+      feedback.textContent = `New ID created: ${name} (${prefix}@${selectedDomain})`;
       feedback.className = 'alert-box success';
       feedback.classList.remove('hidden');
 
