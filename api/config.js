@@ -15,12 +15,11 @@
 module.exports = function handler(req, res) {
   // Prevent caching so updated Vercel environment secrets take effect immediately
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   res.setHeader('Content-Type', 'application/json');
 
-  const singleDomain = (process.env.MAIL_DOMAIN || '')
-    .trim()
-    .toLowerCase()
-    .replace(/^@+/, '');
+  const singleDomainRaw = (process.env.MAIL_DOMAIN || '').trim();
 
   const multiDomainsRaw = (
     process.env.MAIL_DOMAINS ||
@@ -30,7 +29,7 @@ module.exports = function handler(req, res) {
   // Merge single MAIL_DOMAIN and comma-separated MAIL_DOMAINS into a deduplicated array
   const mailDomains = Array.from(
     new Set(
-      [singleDomain, ...multiDomainsRaw.split(',')]
+      [...singleDomainRaw.split(','), ...multiDomainsRaw.split(',')]
         .map((d) => d.trim().toLowerCase().replace(/^@+/, ''))
         .filter(Boolean)
     )
@@ -40,7 +39,7 @@ module.exports = function handler(req, res) {
     supabaseUrl: (process.env.SUPABASE_URL || 'https://cmbcijdgxpgrpcdqdnly.supabase.co').trim(),
     supabaseAnonKey: (process.env.SUPABASE_ANON_KEY || 'sb_publishable_Esyn9Spn0FlArc66d-ukmw_YIjNlKM4').trim(),
     appsScriptUrl: (process.env.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/AKfycbyF2jveAWmTwLgTMbX7dJia0H75miMBSj5oNt09_phaFAzZteI0CJva4gQKenLyGYCM/exec').trim(),
-    mailDomain: mailDomains[0] || 'pulakchakma.info.mp, pulakchakma.dev.cv, sec-a-bnsck27.info.mp',
+    mailDomain: mailDomains[0] || 'pulakchakma.info.mp',
     mailDomains: mailDomains
   });
 };
