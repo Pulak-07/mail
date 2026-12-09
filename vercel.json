@@ -1,6 +1,7 @@
 {
 "version": 2,
 "rewrites": [
-{ "source": "/api/config", "destination": "/api/config.js" }
+{ "source": "/api/config", "destination": "/api/config.js" },
+{ "source": "/api/webhook", "destination": "/api/webhook.js" }
 ]
 }
