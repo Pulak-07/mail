@@ -1,40 +1,70 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TeamMail & HR Portal</title>
-  <!-- Blank Favicon Placeholder (Populated dynamically via AppState.branding.FAVICON_URL in app.js) -->
-  <link id="app-favicon" rel="icon" href="about:blank" />
-  <!-- Supabase JS Client (Loaded via CDN for direct realtime/DB queries using Vercel public key) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="description" content="REDONE Mail — Redefining the way you communicate." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="REDONE Mail" />
+  <title>REDONE Mail — Redefining the way you communicate</title>
+
+  <!-- Primary SVG Favicon (Embedded crisp geometric REDONE mark + external fallback) -->
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2309090b'/%3E%3Crect x='1' y='1' width='62' height='62' rx='15' fill='none' stroke='%238b5cf6' stroke-opacity='0.45' stroke-width='2'/%3E%3Cpath d='M18 16h19c6.6 0 12 5.4 12 12 0 5.1-3.2 9.5-7.8 11.2L49 48H38.5l-6.8-8H26v8h-8V16zm8 7v10h10.5c2.8 0 5-2.2 5-5s-2.2-5-5-5H26z' fill='%23ffffff'/%3E%3Ccircle cx='46' cy='18' r='4' fill='%238b5cf6'/%3E%3C/svg%3E" />
+  <link rel="alternate icon" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2309090b'/%3E%3Cpath d='M52 46h52c18.2 0 33 14.8 33 33 0 14.1-8.9 26.2-21.5 30.9L137 134h-29l-18.8-22H74v22H52V46zm22 19v28h29c7.7 0 14-6.3 14-14s-6.3-14-14-14H74z' fill='%23ffffff'/%3E%3Ccircle cx='128' cy='50' r='10' fill='%238b5cf6'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- Typography: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     /* ==========================================================================
-       1. DESIGN TOKENS & BASE RESET
+       1. REDONE DESIGN TOKENS — OBSIDIAN, PURE WHITE & SUBTLE VIOLET
        ========================================================================== */
     :root {
-      --bg-app: #f1f5f9;
-      --bg-surface: #ffffff;
-      --bg-subtle: #f8fafc;
-      --bg-sidebar: #0f172a;
-      --bg-sidebar-hover: #1e293b;
-      --border: #e2e8f0;
-      --text-main: #0f172a;
-      --text-muted: #64748b;
-      --text-light: #94a3b8;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --primary-light: #eff6ff;
-      --success: #059669;
-      --success-light: #ecfdf5;
-      --danger: #dc2626;
-      --danger-light: #fef2f2;
-      --radius: 10px;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-      --shadow-lg: 0 16px 32px rgba(15, 23, 42, 0.16);
-      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+      --bg-obsidian: #07070a;
+      --bg-surface: rgba(17, 17, 23, 0.72);
+      --bg-surface-solid: #111117;
+      --bg-elevated: rgba(26, 26, 36, 0.82);
+      --bg-glass-hover: rgba(255, 255, 255, 0.05);
+      --bg-glass-active: rgba(139, 92, 246, 0.14);
+
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --border-violet: rgba(139, 92, 246, 0.42);
+
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+
+      --violet: #8b5cf6;
+      --violet-bright: #a78bfa;
+      --violet-deep: #6d28d9;
+      --violet-glow: rgba(139, 92, 246, 0.25);
+
+      --success: #10b981;
+      --success-bg: rgba(16, 185, 129, 0.12);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.12);
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --shadow-glass: 0 24px 60px rgba(0, 0, 0, 0.65);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      --mouse-x: 50%;
+      --mouse-y: 50%;
     }
 
     * {
@@ -43,332 +73,469 @@
       padding: 0;
     }
 
-    body {
-      font-family: var(--font-sans);
-      background: var(--bg-app);
-      color: var(--text-main);
-      height: 100vh;
+    html, body {
+      height: 100%;
+      width: 100%;
       overflow: hidden;
+      background-color: var(--bg-obsidian);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
     }
 
-    .hidden {
-      display: none !important;
-    }
+    /* Custom Sleek Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(139, 92, 246, 0.5); }
 
+    .hidden { display: none !important; }
     .text-right { text-align: right; }
     .text-center { text-align: center; }
 
     /* ==========================================================================
-       2. BUTTONS, INPUTS & ALERTS
+       2. DYNAMIC AMBIENT BACKGROUND (GRADIENT MESH + ORBS + MOUSE SPOTLIGHT)
        ========================================================================== */
+    .ambient-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(109, 40, 217, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 80%, rgba(139, 92, 246, 0.12), transparent 45%),
+        radial-gradient(circle at 50% 50%, #09090d 0%, #050507 100%);
+    }
+
+    .ambient-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
+    }
+
+    .ambient-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.45;
+      will-change: transform;
+      animation: orbFloat 18s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 420px;
+      height: 420px;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.35), transparent 70%);
+      top: -100px;
+      left: -80px;
+    }
+
+    .orb-2 {
+      width: 380px;
+      height: 380px;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.25), transparent 70%);
+      bottom: -120px;
+      right: 10%;
+      animation-delay: -6s;
+    }
+
+    .orb-3 {
+      width: 280px;
+      height: 280px;
+      background: radial-gradient(circle, rgba(167, 139, 250, 0.18), transparent 70%);
+      top: 40%;
+      left: 48%;
+      animation-delay: -11s;
+    }
+
+    .mouse-spotlight {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        600px circle at var(--mouse-x) var(--mouse-y),
+        rgba(139, 92, 246, 0.11),
+        transparent 60%
+      );
+      transition: opacity 0.3s ease;
+    }
+
+    @keyframes orbFloat {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(30px, -25px, 0) scale(1.06); }
+      100% { transform: translate3d(-20px, 20px, 0) scale(0.96); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-orb { animation: none; }
+      .pulse-dot { animation: none; }
+    }
+
+    /* ==========================================================================
+       3. REDONE BRAND LOCKUP & BUTTONS
+       ========================================================================== */
+    .redone-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      user-select: none;
+    }
+
+    .redone-symbol {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .redone-wordmark {
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.18em;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .redone-wordmark span.sub {
+      font-weight: 500;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: var(--violet-bright);
+      background: rgba(139, 92, 246, 0.14);
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .brand-logo-img {
+      height: 28px;
+      width: auto;
+      max-width: 150px;
+      object-fit: contain;
+    }
+
+    .custom-logo-slot {
+      min-width: 44px;
+      min-height: 36px;
+      padding: 4px 10px;
+      border: 1px dashed rgba(139, 92, 246, 0.45);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+
+    .custom-logo-slot.has-logo {
+      border: none;
+      padding: 0;
+      background: transparent;
+    }
+
+    .custom-logo-slot-hint {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 7px;
       padding: 10px 16px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       border: 1px solid transparent;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
       font-family: inherit;
+      white-space: nowrap;
     }
 
-    .btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-primary {
-      background: var(--primary);
+      background: linear-gradient(135deg, var(--violet) 0%, var(--violet-deep) 100%);
       color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 4px 18px rgba(139, 92, 246, 0.32);
     }
 
     .btn-primary:hover:not(:disabled) {
-      background: var(--primary-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(139, 92, 246, 0.48);
+      filter: brightness(1.07);
     }
 
     .btn-secondary {
-      background: var(--bg-surface);
-      border-color: var(--border);
-      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
     }
 
     .btn-secondary:hover {
-      background: var(--bg-subtle);
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--border-strong);
     }
 
     .btn-outline {
       background: transparent;
-      border-color: #334155;
-      color: #cbd5e1;
+      border-color: var(--border-subtle);
+      color: var(--text-secondary);
     }
 
     .btn-outline:hover {
-      background: var(--bg-sidebar-hover);
-      color: #ffffff;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
     }
 
     .btn-ghost {
       background: transparent;
-      color: var(--text-muted);
+      color: var(--text-secondary);
     }
 
     .btn-ghost:hover {
-      background: var(--bg-subtle);
-      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
     }
+
+    .btn-sm { padding: 6px 12px; font-size: 12.5px; }
+    .btn-block { width: 100%; }
 
     .btn-danger-sm {
-      background: var(--danger-light);
-      color: var(--danger);
-      border: 1px solid #fecaca;
+      background: var(--danger-bg);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
       padding: 5px 10px;
       font-size: 12px;
       border-radius: 6px;
       cursor: pointer;
       font-weight: 600;
+      transition: all 0.15s;
     }
-
-    .btn-danger-sm:hover {
-      background: var(--danger);
-      color: #fff;
-    }
+    .btn-danger-sm:hover { background: var(--danger); color: #fff; }
 
     .btn-warning-sm {
-      background: #fffbeb;
-      color: #b45309;
-      border: 1px solid #fde68a;
+      background: var(--warning-bg);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.3);
       padding: 5px 10px;
       font-size: 12px;
       border-radius: 6px;
       cursor: pointer;
       font-weight: 600;
+      transition: all 0.15s;
     }
-
-    .btn-warning-sm:hover {
-      background: #f59e0b;
-      color: #ffffff;
-    }
+    .btn-warning-sm:hover { background: var(--warning); color: #09090b; }
 
     .btn-success-sm {
-      background: var(--success-light);
-      color: var(--success);
-      border: 1px solid #a7f3d0;
+      background: var(--success-bg);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
       padding: 5px 10px;
       font-size: 12px;
       border-radius: 6px;
       cursor: pointer;
       font-weight: 600;
+      transition: all 0.15s;
     }
-
-    .btn-success-sm:hover {
-      background: var(--success);
-      color: #ffffff;
-    }
-
-    .hr-action-group {
-      display: inline-flex;
-      gap: 6px;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-    }
-
-    .status-badge-active {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 99px;
-      background: var(--success-light);
-      color: var(--success);
-    }
-
-    .status-badge-terminated {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 99px;
-      background: var(--danger-light);
-      color: var(--danger);
-    }
-
-    .btn-sm {
-      padding: 6px 12px;
-      font-size: 13px;
-    }
-
-    .btn-block {
-      width: 100%;
-    }
+    .btn-success-sm:hover { background: var(--success); color: #09090b; }
 
     .btn-icon {
-      background: none;
-      border: none;
-      font-size: 22px;
-      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: var(--text-secondary);
       cursor: pointer;
-      line-height: 1;
+      transition: all 0.15s;
     }
-
     .btn-icon:hover {
-      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
     }
 
-    .form-group {
-      margin-bottom: 14px;
-    }
-
+    /* ==========================================================================
+       4. FORM CONTROLS & ALERTS
+       ========================================================================== */
+    .form-group { margin-bottom: 15px; }
     .form-group label {
       display: block;
       font-size: 12px;
       font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 5px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      letter-spacing: 0.02em;
     }
 
     .input-field {
       width: 100%;
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 14px;
+      padding: 10px 13px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
       font-family: inherit;
-      color: var(--text-main);
-      background: var(--bg-surface);
-      transition: border-color 0.15s, box-shadow 0.15s;
+      color: var(--text-primary);
+      background: rgba(9, 9, 13, 0.65);
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
     }
 
+    .input-field::placeholder { color: var(--text-muted); }
     .input-field:focus {
       outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+      border-color: var(--violet);
+      background: rgba(9, 9, 13, 0.9);
+      box-shadow: 0 0 0 3px var(--violet-glow);
     }
 
-    .textarea-lg {
-      resize: vertical;
-      min-height: 140px;
+    select.input-field option {
+      background: #111117;
+      color: #fafafa;
     }
+
+    .textarea-lg { resize: vertical; min-height: 150px; line-height: 1.6; }
 
     .alert-box {
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      margin-bottom: 14px;
-      line-height: 1.4;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      margin-bottom: 15px;
+      line-height: 1.45;
     }
-
     .alert-box.info {
-      background: var(--primary-light);
-      color: var(--primary);
-      border: 1px solid #bfdbfe;
+      background: rgba(139, 92, 246, 0.12);
+      color: #ddd6fe;
+      border: 1px solid rgba(139, 92, 246, 0.3);
     }
-
     .alert-box.success {
-      background: var(--success-light);
-      color: var(--success);
-      border: 1px solid #a7f3d0;
+      background: var(--success-bg);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
     }
-
     .alert-box.error {
-      background: var(--danger-light);
-      color: var(--danger);
-      border: 1px solid #fecaca;
+      background: var(--danger-bg);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
     }
 
     /* ==========================================================================
-       3. LOGIN VIEW
+       5. LOGIN VIEW (GLASSMORPHIC GATEWAY)
        ========================================================================== */
     .login-wrapper {
+      position: relative;
+      z-index: 10;
       height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       padding: 20px;
     }
 
     .login-card {
-      background: var(--bg-surface);
+      background: rgba(16, 16, 22, 0.78);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-strong);
       width: 100%;
-      max-width: 410px;
-      padding: 32px;
-      border-radius: 14px;
-      box-shadow: var(--shadow-lg);
+      max-width: 420px;
+      padding: 36px 32px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-glass);
     }
 
-    .badge-pill {
-      display: inline-block;
-      background: var(--primary-light);
-      color: var(--primary);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 99px;
-      margin-bottom: 12px;
+    .login-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
     }
 
     .login-card h1 {
       font-size: 22px;
       font-weight: 700;
+      letter-spacing: -0.02em;
       margin-bottom: 6px;
     }
 
     .subtitle {
-      font-size: 14px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      margin-bottom: 22px;
+      line-height: 1.5;
+    }
+
+    .login-footer-tagline {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+      text-align: center;
+      font-size: 11.5px;
       color: var(--text-muted);
-      margin-bottom: 20px;
+      letter-spacing: 0.04em;
     }
 
     /* ==========================================================================
-       4. MAIN WORKSPACE 3-COLUMN GRID
+       6. MAIN APPLICATION WORKSPACE (3-PANE GLASS ARCHITECTURE)
        ========================================================================== */
     .workspace {
+      position: relative;
+      z-index: 5;
       display: grid;
-      grid-template-columns: 250px 350px 1fr;
+      grid-template-columns: 260px 360px 1fr;
       height: 100vh;
+      width: 100vw;
     }
 
-    /* Left Sidebar */
+    /* LEFT SIDEBAR */
     .sidebar {
-      background: var(--bg-sidebar);
-      color: #ffffff;
+      background: rgba(12, 12, 17, 0.82);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--border-subtle);
       display: flex;
       flex-direction: column;
       padding: 20px 16px;
-      border-right: 1px solid #1e293b;
+      z-index: 20;
     }
 
-    .sidebar-top {
-      margin-bottom: 18px;
-    }
+    .sidebar-top { margin-bottom: 20px; }
 
-    .brand-title {
+    .sidebar-brand-row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 17px;
-      font-weight: 700;
-      margin-bottom: 8px;
+      justify-content: space-between;
+      margin-bottom: 12px;
     }
 
-    .logo-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--primary);
-      box-shadow: 0 0 10px var(--primary);
-    }
-
-    .brand-logo-img {
-      height: 26px;
-      width: auto;
-      max-width: 140px;
-      object-fit: contain;
-      border-radius: 4px;
+    .domain-chip {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--violet-bright);
+      background: rgba(139, 92, 246, 0.12);
+      border: 1px solid rgba(139, 92, 246, 0.25);
+      padding: 3px 9px;
+      border-radius: 99px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .live-status-pill {
@@ -376,20 +543,21 @@
       align-items: center;
       gap: 6px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 500;
       padding: 3px 9px;
       border-radius: 99px;
-      background: rgba(16, 185, 129, 0.15);
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.22);
       color: #6ee7b7;
       margin-top: 8px;
     }
 
     .pulse-dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: #10b981;
-      animation: pulseLive 1.8s infinite;
+      background: var(--success);
+      animation: pulseLive 2s infinite;
     }
 
     @keyframes pulseLive {
@@ -398,56 +566,19 @@
       100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
 
-    .reader-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .copy-email-btn {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #e2e8f0;
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 6px;
-      cursor: pointer;
-      margin-top: 6px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .copy-email-btn:hover {
-      background: rgba(255, 255, 255, 0.16);
-    }
-
-    .domain-chip {
-      display: inline-block;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: #93c5fd;
-      background: rgba(255, 255, 255, 0.08);
-      padding: 3px 8px;
-      border-radius: 99px;
-    }
-
     .btn-compose {
       width: 100%;
-      margin-bottom: 20px;
-      padding: 11px;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+      margin-bottom: 22px;
+      padding: 11px 16px;
+      font-size: 14px;
     }
 
-    .nav-menu {
-      flex: 1;
-    }
-
+    .nav-menu { flex: 1; overflow-y: auto; }
     .nav-label {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 0.06em;
-      color: var(--text-light);
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
       padding: 0 10px;
       margin: 14px 0 6px;
     }
@@ -455,75 +586,102 @@
     .nav-link {
       width: 100%;
       background: transparent;
-      border: none;
-      color: #cbd5e1;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
       font-weight: 500;
       cursor: pointer;
-      margin-bottom: 2px;
+      margin-bottom: 4px;
       font-family: inherit;
-      transition: background 0.15s;
+      transition: all 0.15s;
     }
 
     .nav-link:hover {
-      background: var(--bg-sidebar-hover);
-      color: #ffffff;
+      background: var(--bg-glass-hover);
+      color: var(--text-primary);
     }
 
     .nav-link.active {
-      background: var(--primary);
+      background: var(--bg-glass-active);
+      border-color: var(--border-violet);
       color: #ffffff;
+      font-weight: 600;
     }
 
     .counter-badge {
-      background: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
       padding: 2px 8px;
       border-radius: 99px;
       font-size: 11px;
       font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .nav-link.active .counter-badge {
+      background: var(--violet);
+      color: #ffffff;
     }
 
     .sidebar-bottom {
-      border-top: 1px solid #1e293b;
+      border-top: 1px solid var(--border-subtle);
       padding-top: 14px;
+      margin-top: 10px;
     }
 
     .user-profile-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
       margin-bottom: 10px;
     }
 
-    .user-name {
-      font-size: 14px;
-      font-weight: 600;
-    }
-
+    .user-name { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
     .user-email {
-      font-size: 12px;
-      color: var(--text-light);
+      font-size: 11.5px;
+      color: var(--text-secondary);
       font-family: var(--font-mono);
-      margin: 2px 0 6px;
+      margin: 2px 0 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .user-role-tag {
       display: inline-block;
       font-size: 10px;
       text-transform: uppercase;
+      letter-spacing: 0.06em;
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 4px;
-      background: rgba(37, 99, 235, 0.25);
-      color: #93c5fd;
+      background: rgba(139, 92, 246, 0.2);
+      color: var(--violet-bright);
     }
 
-    /* Middle Column: Message List */
+    .copy-email-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .copy-email-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+
+    /* MIDDLE PANE: MESSAGE LIST */
     .message-list-column {
-      background: var(--bg-surface);
-      border-right: 1px solid var(--border);
+      background: rgba(15, 15, 21, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-right: 1px solid var(--border-subtle);
       display: flex;
       flex-direction: column;
       height: 100vh;
@@ -531,21 +689,32 @@
 
     .column-header {
       padding: 16px 18px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-subtle);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
+    }
+
+    .column-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mobile-menu-btn {
+      display: none;
     }
 
     .column-header h2 {
       font-size: 16px;
       font-weight: 700;
+      letter-spacing: -0.01em;
     }
 
     .search-container {
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg-subtle);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .message-list {
@@ -554,33 +723,35 @@
     }
 
     .message-item {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border-subtle);
       cursor: pointer;
-      transition: background 0.12s;
+      transition: background 0.15s, border-color 0.15s;
+      border-left: 3px solid transparent;
     }
 
     .message-item:hover {
-      background: var(--bg-subtle);
+      background: rgba(255, 255, 255, 0.04);
     }
 
     .message-item.selected {
-      background: var(--primary-light);
-      border-left: 3px solid var(--primary);
+      background: rgba(139, 92, 246, 0.12);
+      border-left-color: var(--violet);
     }
 
     .msg-top-row {
       display: flex;
       justify-content: space-between;
-      font-size: 12px;
+      align-items: center;
+      font-size: 11.5px;
       color: var(--text-muted);
       margin-bottom: 4px;
     }
 
     .msg-sender {
       font-weight: 600;
-      color: var(--text-main);
-      max-width: 210px;
+      color: var(--text-primary);
+      max-width: 220px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -589,7 +760,8 @@
     .msg-subject {
       font-size: 13px;
       font-weight: 600;
-      margin-bottom: 3px;
+      color: #e4e4e7;
+      margin-bottom: 4px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -604,15 +776,15 @@
     }
 
     .empty-state {
-      padding: 40px 20px;
+      padding: 48px 24px;
       text-align: center;
       color: var(--text-muted);
       font-size: 13px;
     }
 
-    /* Right Column: Reader */
+    /* RIGHT PANE: MESSAGE READER */
     .message-reader-column {
-      background: var(--bg-app);
+      background: rgba(10, 10, 14, 0.45);
       display: flex;
       flex-direction: column;
       height: 100vh;
@@ -622,165 +794,229 @@
     .reader-placeholder {
       flex: 1;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 12px;
       color: var(--text-muted);
-      font-size: 14px;
+      font-size: 13.5px;
+      padding: 24px;
+      text-align: center;
     }
 
     .reader-article {
-      background: var(--bg-surface);
+      background: rgba(18, 18, 25, 0.78);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       margin: 20px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow-sm);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-glass);
       flex: 1;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
 
     .reader-header {
-      padding: 20px 24px;
-      border-bottom: 1px solid var(--border);
+      padding: 22px 26px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .reader-mobile-back {
+      display: none;
+      margin-bottom: 12px;
     }
 
     .reader-subject-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
     .reader-subject-row h1 {
       font-size: 19px;
       font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.35;
     }
 
     .status-pill {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
-      padding: 3px 9px;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
       border-radius: 99px;
-      background: var(--primary-light);
-      color: var(--primary);
+      background: rgba(139, 92, 246, 0.16);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      color: var(--violet-bright);
+      flex-shrink: 0;
     }
 
     .reader-meta {
-      font-size: 13px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      margin-bottom: 16px;
+      font-family: var(--font-mono);
+    }
+
+    .reader-meta strong {
       color: var(--text-muted);
-      line-height: 1.6;
-      margin-bottom: 14px;
+      font-family: var(--font-sans);
+      font-weight: 600;
+      display: inline-block;
+      width: 48px;
+    }
+
+    .reader-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
     .reader-body {
-      padding: 24px;
-      font-size: 14px;
-      line-height: 1.65;
-      color: var(--text-main);
+      padding: 26px;
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: #e4e4e7;
       overflow-y: auto;
+      flex: 1;
+      word-break: break-word;
     }
 
     /* ==========================================================================
-       5. MODALS (COMPOSE & HR SYSTEM)
+       7. MODALS (COMPOSE & HR DIRECTORY)
        ========================================================================== */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(4, 4, 7, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       display: flex;
       align-items: center;
       justify-content: center;
-      z-index: 50;
-      padding: 20px;
+      z-index: 60;
+      padding: 16px;
     }
 
     .modal-card {
-      background: var(--bg-surface);
+      background: #121218;
+      border: 1px solid var(--border-strong);
       width: 100%;
-      max-width: 560px;
-      border-radius: 14px;
-      box-shadow: var(--shadow-lg);
+      max-width: 580px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-glass);
       overflow: hidden;
-      max-height: 90vh;
+      max-height: 92vh;
       display: flex;
       flex-direction: column;
     }
 
-    .modal-card.modal-lg {
-      max-width: 860px;
-    }
+    .modal-card.modal-lg { max-width: 900px; }
 
     .modal-header {
-      padding: 18px 22px;
-      border-bottom: 1px solid var(--border);
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border-subtle);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      background: rgba(255, 255, 255, 0.02);
     }
 
-    .modal-header h3 {
-      font-size: 17px;
-      font-weight: 700;
-    }
+    .modal-header h3 { font-size: 16.5px; font-weight: 700; }
+    .modal-subtitle { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+    .modal-body { padding: 22px 24px; overflow-y: auto; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 
-    .modal-subtitle {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .modal-body {
-      padding: 20px 22px;
-      overflow-y: auto;
-    }
-
-    .modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-top: 10px;
-    }
-
-    /* HR Form & Table */
-    .hr-form-grid {
-      display: grid;
-      grid-template-columns: 1.4fr 1.6fr 1fr 0.9fr 0.8fr 1fr;
-      gap: 10px;
-      background: var(--bg-subtle);
-      padding: 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
+    /* HR Multi-Domain & Employee Controls */
+    .domain-manager-box {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
       margin-bottom: 18px;
     }
 
-    .domain-input-group {
+    .domain-manager-header {
       display: flex;
+      justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
     }
 
+    .domain-manager-header h4 { font-size: 13.5px; font-weight: 700; color: var(--text-primary); }
+
+    .domain-add-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1.7fr auto;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .domain-chips-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .domain-item-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(9, 9, 13, 0.8);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .hr-form-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1.7fr 1fr 0.9fr 0.8fr auto;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.025);
+      padding: 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 18px;
+    }
+
+    .domain-input-group { display: flex; align-items: center; }
     .domain-input-group .input-field {
       border-top-right-radius: 0;
       border-bottom-right-radius: 0;
     }
 
-    .domain-suffix {
-      background: #e2e8f0;
-      border: 1px solid var(--border);
+    .domain-select-suffix {
+      background: rgba(139, 92, 246, 0.14);
+      border: 1px solid var(--border-subtle);
       border-left: none;
-      padding: 9px 8px;
+      padding: 10px 8px;
       font-size: 12px;
       font-family: var(--font-mono);
-      color: var(--text-muted);
-      border-top-right-radius: 8px;
-      border-bottom-right-radius: 8px;
-      white-space: nowrap;
+      color: var(--violet-bright);
+      border-top-right-radius: var(--radius-sm);
+      border-bottom-right-radius: var(--radius-sm);
+      max-width: 155px;
+      cursor: pointer;
+    }
+
+    .domain-select-suffix option {
+      background: #111117;
+      color: #fafafa;
     }
 
     .table-wrapper {
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
       overflow-x: auto;
     }
 
@@ -791,21 +1027,49 @@
     }
 
     .hr-table th {
-      background: var(--bg-subtle);
+      background: rgba(255, 255, 255, 0.03);
       text-align: left;
-      padding: 10px 14px;
-      font-size: 12px;
+      padding: 11px 14px;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
       color: var(--text-muted);
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .hr-table td {
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
     }
 
-    .hr-table tr:last-child td {
-      border-bottom: none;
+    .hr-table tr:last-child td { border-bottom: none; }
+
+    .hr-action-group {
+      display: inline-flex;
+      gap: 6px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .status-badge-active {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--success-bg);
+      color: #6ee7b7;
+    }
+
+    .status-badge-terminated {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--danger-bg);
+      color: #fca5a5;
     }
 
     /* Toast Notifications */
@@ -820,12 +1084,13 @@
     }
 
     .toast {
-      background: #0f172a;
+      background: rgba(18, 18, 26, 0.95);
+      border: 1px solid var(--border-violet);
       color: #ffffff;
       padding: 11px 16px;
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       font-size: 13px;
-      box-shadow: var(--shadow-md);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
       animation: slideUp 0.2s ease;
     }
 
@@ -834,13 +1099,79 @@
       to { transform: translateY(0); opacity: 1; }
     }
 
-    @media (max-width: 960px) {
+    /* ==========================================================================
+       8. RESPONSIVE ADAPTATIONS (TABLET & MOBILE)
+       ========================================================================== */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 15;
+    }
+
+    @media (max-width: 1024px) {
       .workspace {
-        grid-template-columns: 220px 1fr;
+        grid-template-columns: 230px 310px 1fr;
       }
+      .hr-form-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .domain-add-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 270px;
+        transform: translateX(-100%);
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .sidebar-backdrop.open {
+        display: block;
+      }
+
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+
       .message-reader-column {
-        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        background: var(--bg-obsidian);
+        transform: translateX(100%);
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
       }
+
+      .message-reader-column.mobile-open {
+        transform: translateX(0);
+      }
+
+      .reader-article {
+        margin: 0;
+        border-radius: 0;
+        border: none;
+      }
+
+      .reader-mobile-back {
+        display: inline-flex;
+      }
+
       .hr-form-grid {
         grid-template-columns: 1fr;
       }
@@ -849,69 +1180,101 @@
 </head>
 <body>
 
-  <!-- ======================================================================
-       1. LOGIN SCREEN
-       ====================================================================== -->
+  <!-- DYNAMIC AMBIENT BACKGROUND LAYER -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-grid"></div>
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="mouse-spotlight" id="mouse-spotlight"></div>
+  </div>
+
+  <!-- 1. LOGIN SCREEN -->
   <section id="login-view" class="login-wrapper">
     <div class="login-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-        <div class="badge-pill" style="margin-bottom:0;">Resend + Supabase + HR</div>
-        <!-- Blank Logo Placeholder for Login Screen -->
-        <img id="login-brand-logo" class="brand-logo-img hidden" src="" alt="Company Logo" />
+      <div class="login-top-bar">
+        <!-- REDONE Brand Lockup -->
+        <div class="redone-lockup">
+          <svg class="redone-symbol" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="2" y="2" width="60" height="60" rx="16" fill="#0B0B10" stroke="rgba(139,92,246,0.45)" stroke-width="2"/>
+            <path d="M19 17H37.5C44.4 17 50 22.6 50 29.5C50 34.7 46.8 39.2 42.2 41L50 49H39.2L32.4 41.5H27V49H19V17ZM27 24V34.5H37C39.8 34.5 42 32.3 42 29.5C42 26.7 39.8 24.5 37 24.5H27V24Z" fill="#FAFAFA"/>
+            <circle cx="47" cy="18" r="4" fill="#8B5CF6"/>
+          </svg>
+          <div class="redone-wordmark">REDONE <span class="sub">MAIL</span></div>
+        </div>
+        <!-- Dedicated Custom Logo Space (Login) -->
+        <div id="login-logo-slot" class="custom-logo-slot" title="Custom Brand Logo Space">
+          <span id="login-logo-placeholder" class="custom-logo-slot-hint">Logo Space</span>
+          <img id="login-brand-logo" class="brand-logo-img hidden" src="" alt="Custom Brand Logo" />
+        </div>
       </div>
-      <h1>TeamMail Workspace</h1>
-      <p class="subtitle">Sign in with your assigned company email address and security PIN.</p>
+
+      <h1>Sign in to REDONE</h1>
+      <p class="subtitle">Enter your assigned workspace email and security PIN to access your encrypted team inbox.</p>
 
       <div id="env-status-banner" class="alert-box info">
-        Loading Vercel environment configuration...
+        Initializing REDONE workspace environment...
       </div>
 
       <form id="login-form">
         <div class="form-group">
-          <label for="login-email">Company Email Address</label>
-          <input type="email" id="login-email" class="input-field" placeholder="emp1@yourdomain.com" required />
+          <label for="login-email">Workspace Email Address</label>
+          <input type="email" id="login-email" class="input-field" placeholder="name@yourdomain.com" required autocomplete="email" />
         </div>
 
         <div class="form-group">
-          <label for="login-pin">Access PIN</label>
-          <input type="password" id="login-pin" class="input-field" placeholder="••••" maxlength="8" required />
+          <label for="login-pin">Security PIN</label>
+          <input type="password" id="login-pin" class="input-field" placeholder="••••" maxlength="8" required autocomplete="current-password" />
         </div>
 
         <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
-          Sign In to Mailbox
+          Continue to Inbox
         </button>
       </form>
 
       <div id="login-error" class="alert-box error hidden"></div>
+
+      <div class="login-footer-tagline">
+        REDONE — Redefining the way you communicate.
+      </div>
     </div>
   </section>
 
-  <!-- ======================================================================
-       2. MAIN APPLICATION WORKSPACE
-       ====================================================================== -->
+  <!-- 2. MAIN APPLICATION WORKSPACE -->
   <main id="workspace-view" class="workspace hidden">
-    
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
     <!-- LEFT SIDEBAR -->
-    <aside class="sidebar">
+    <aside id="app-sidebar" class="sidebar">
       <div class="sidebar-top">
-        <div class="brand-title">
-          <!-- Blank Logo Placeholder for Sidebar (Falls back to dot if blank) -->
-          <img id="sidebar-brand-logo" class="brand-logo-img hidden" src="" alt="Logo" />
-          <span id="sidebar-default-dot" class="logo-dot"></span>
-          <span>TeamMail</span>
+        <div class="sidebar-brand-row">
+          <div class="redone-lockup">
+            <svg id="sidebar-default-dot" class="redone-symbol" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="2" y="2" width="60" height="60" rx="16" fill="#0B0B10" stroke="rgba(139,92,246,0.45)" stroke-width="2"/>
+              <path d="M19 17H37.5C44.4 17 50 22.6 50 29.5C50 34.7 46.8 39.2 42.2 41L50 49H39.2L32.4 41.5H27V49H19V17ZM27 24V34.5H37C39.8 34.5 42 32.3 42 29.5C42 26.7 39.8 24.5 37 24.5H27V24Z" fill="#FAFAFA"/>
+              <circle cx="47" cy="18" r="4" fill="#8B5CF6"/>
+            </svg>
+            <div class="redone-wordmark">REDONE <span class="sub">MAIL</span></div>
+          </div>
+          <!-- Dedicated Custom Logo Space (Sidebar) -->
+          <div id="sidebar-logo-slot" class="custom-logo-slot" title="Custom Brand Logo Space">
+            <span id="sidebar-logo-placeholder" class="custom-logo-slot-hint">Logo</span>
+            <img id="sidebar-brand-logo" class="brand-logo-img hidden" src="" alt="Custom Brand Logo" />
+          </div>
         </div>
+
         <div id="active-domain-tag" class="domain-chip">@yourdomain.com</div>
         <div class="live-status-pill" id="live-sync-indicator">
           <span class="pulse-dot"></span>
-          <span id="live-sync-text">Live View Active</span>
+          <span id="live-sync-text">Live Sync Active</span>
         </div>
       </div>
 
       <button id="open-compose-btn" class="btn btn-primary btn-compose">
-        + Compose Mail
+        + Compose Message
       </button>
 
-      <nav class="nav-menu">
+      <nav class="nav-menu" aria-label="Mailbox Folders">
         <div class="nav-label">MAILBOX</div>
         <button class="nav-link active" data-folder="inbound">
           <span>Inbox</span>
@@ -926,9 +1289,9 @@
           <span id="count-all" class="counter-badge">0</span>
         </button>
 
-        <div class="nav-label">ADMINISTRATION</div>
+        <div class="nav-label">ORGANIZATION</div>
         <button id="open-hr-btn" class="nav-link">
-          <span>HR &amp; Employees</span>
+          <span>HR &amp; Domains</span>
           <span id="count-employees" class="counter-badge">0</span>
         </button>
       </nav>
@@ -937,8 +1300,8 @@
         <div class="user-profile-box">
           <div id="current-user-name" class="user-name">User</div>
           <div id="current-user-email" class="user-email">user@domain.com</div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <div id="current-user-role" class="user-role-tag">Employee</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <span id="current-user-role" class="user-role-tag">Employee</span>
             <button id="copy-my-email-btn" class="copy-email-btn" title="Copy your email address">Copy ID</button>
           </div>
         </div>
@@ -949,14 +1312,17 @@
     <!-- MIDDLE PANE: MESSAGE LIST -->
     <section class="message-list-column">
       <header class="column-header">
-        <h2 id="folder-title">Inbox</h2>
-        <button id="refresh-mail-btn" class="btn btn-ghost btn-sm" title="Sync with Supabase">
+        <div class="column-header-left">
+          <button id="mobile-menu-btn" class="btn-icon mobile-menu-btn" aria-label="Open Navigation">☰</button>
+          <h2 id="folder-title">Inbox</h2>
+        </div>
+        <button id="refresh-mail-btn" class="btn btn-secondary btn-sm" title="Sync with Supabase">
           ↻ Sync
         </button>
       </header>
 
       <div class="search-container">
-        <input type="text" id="mail-search-input" class="input-field" placeholder="Search sender, recipient, or subject..." />
+        <input type="search" id="mail-search-input" class="input-field" placeholder="Search sender, recipient, or subject..." aria-label="Search messages" />
       </div>
 
       <div id="message-list-container" class="message-list">
@@ -965,21 +1331,26 @@
     </section>
 
     <!-- RIGHT PANE: MESSAGE READER -->
-    <section class="message-reader-column">
+    <section id="message-reader-column" class="message-reader-column">
       <div id="reader-empty" class="reader-placeholder">
-        <p>Select an email from the list to read its contents or reply.</p>
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" opacity="0.45">
+          <rect x="2" y="2" width="60" height="60" rx="16" stroke="#8B5CF6" stroke-width="2"/>
+          <path d="M19 17H37.5C44.4 17 50 22.6 50 29.5C50 34.7 46.8 39.2 42.2 41L50 49H39.2L32.4 41.5H27V49H19V17ZM27 24V34.5H37C39.8 34.5 42 32.3 42 29.5C42 26.7 39.8 24.5 37 24.5H27V24Z" fill="#FAFAFA"/>
+        </svg>
+        <p>Select a conversation to read or reply.</p>
       </div>
 
       <article id="reader-content" class="reader-article hidden">
         <header class="reader-header">
+          <button id="reader-back-btn" class="btn btn-secondary btn-sm reader-mobile-back">← Back to List</button>
           <div class="reader-subject-row">
             <h1 id="reader-subject">Subject Line</h1>
             <span id="reader-direction-badge" class="status-pill">Inbound</span>
           </div>
           <div class="reader-meta">
-            <div><strong>From:</strong> <span id="reader-from"></span></div>
-            <div><strong>To:</strong> <span id="reader-to"></span></div>
-            <div><strong>Date:</strong> <span id="reader-date"></span></div>
+            <div><strong>From</strong> <span id="reader-from"></span></div>
+            <div><strong>To</strong> <span id="reader-to"></span></div>
+            <div><strong>Date</strong> <span id="reader-date"></span></div>
           </div>
           <div class="reader-actions">
             <button id="reply-btn" class="btn btn-primary btn-sm">↩ Reply</button>
@@ -993,14 +1364,15 @@
     </section>
   </main>
 
-  <!-- ======================================================================
-       3. COMPOSE EMAIL MODAL (Controlled by sendmail.js)
-       ====================================================================== -->
-  <div id="compose-modal" class="modal-backdrop hidden">
+  <!-- 3. COMPOSE EMAIL MODAL -->
+  <div id="compose-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="compose-modal-title">
     <div class="modal-card">
       <header class="modal-header">
-        <h3>New Message (Resend API)</h3>
-        <button id="close-compose-btn" class="btn-icon">&times;</button>
+        <div>
+          <h3 id="compose-modal-title">New Message</h3>
+          <p class="modal-subtitle">Dispatched via verified REDONE Resend relay</p>
+        </div>
+        <button id="close-compose-btn" class="btn-icon" aria-label="Close Compose">&times;</button>
       </header>
       <form id="compose-form" class="modal-body">
         <div class="form-group">
@@ -1010,17 +1382,17 @@
 
         <div class="form-group">
           <label for="compose-to">To</label>
-          <input type="email" id="compose-to" class="input-field" placeholder="client@example.com" required />
+          <input type="email" id="compose-to" class="input-field" placeholder="recipient@company.com" required />
         </div>
 
         <div class="form-group">
           <label for="compose-subject">Subject</label>
-          <input type="text" id="compose-subject" class="input-field" placeholder="Project update..." required />
+          <input type="text" id="compose-subject" class="input-field" placeholder="Subject..." required />
         </div>
 
         <div class="form-group">
-          <label for="compose-body">Message Body (HTML supported)</label>
-          <textarea id="compose-body" class="input-field textarea-lg" rows="7" placeholder="Write your message here..." required></textarea>
+          <label for="compose-body">Message</label>
+          <textarea id="compose-body" class="input-field textarea-lg" rows="7" placeholder="Write your message..." required></textarea>
         </div>
 
         <div id="compose-feedback" class="alert-box hidden"></div>
@@ -1028,48 +1400,58 @@
         <footer class="modal-footer">
           <button type="button" id="cancel-compose-btn" class="btn btn-ghost">Cancel</button>
           <button type="submit" id="send-mail-submit-btn" class="btn btn-primary">
-            Send via Resend
+            Send Message
           </button>
         </footer>
       </form>
     </div>
   </div>
 
-  <!-- ======================================================================
-       4. HR EMPLOYEE MANAGEMENT MODAL (Controlled by hr.js)
-       ====================================================================== -->
-  <div id="hr-modal" class="modal-backdrop hidden">
+  <!-- 4. HR & MULTI-DOMAIN MANAGEMENT MODAL -->
+  <div id="hr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hr-modal-title">
     <div class="modal-card modal-lg">
       <header class="modal-header">
         <div>
-          <h3>HR System — Employee &amp; Mailbox Directory</h3>
-          <p class="modal-subtitle">Add or remove employee email addresses on your Resend domain</p>
+          <h3 id="hr-modal-title">HR &amp; Domain Administration</h3>
+          <p class="modal-subtitle">Manage verified domains, Resend API keys, and team mailbox credentials</p>
         </div>
-        <button id="close-hr-btn" class="btn-icon">&times;</button>
+        <button id="close-hr-btn" class="btn-icon" aria-label="Close HR Modal">&times;</button>
       </header>
 
       <div class="modal-body">
-        <!-- HR Role Security Notice -->
         <div id="hr-permission-banner" class="alert-box info hidden"></div>
 
-        <!-- Add New Employee Form (Visible only to HR role) -->
+        <!-- MULTI-DOMAIN & RESEND API KEY MANAGER (HR ONLY) -->
+        <div id="hr-domain-manager" class="domain-manager-box">
+          <div class="domain-manager-header">
+            <h4>Verified Domains &amp; Dedicated Resend API Keys</h4>
+            <span style="font-size:11.5px;color:var(--text-muted);">Each domain routes through its assigned Resend key</span>
+          </div>
+          <form id="hr-add-domain-form" class="domain-add-grid">
+            <input type="text" id="hr-new-domain-name" class="input-field" placeholder="e.g. redone.io" required />
+            <input type="password" id="hr-new-domain-key" class="input-field" placeholder="re_xxxxxxxxx (Resend API Key)" required />
+            <button type="submit" id="hr-add-domain-btn" class="btn btn-secondary btn-sm">+ Add Domain</button>
+          </form>
+          <div id="hr-domains-list" class="domain-chips-list"></div>
+        </div>
+
         <form id="hr-add-employee-form" class="hr-form-grid">
           <div class="form-group">
-            <label for="hr-emp-name">Employee Full Name</label>
-            <input type="text" id="hr-emp-name" class="input-field" placeholder="e.g. Sarah Jenkins" required />
+            <label for="hr-emp-name">Full Name</label>
+            <input type="text" id="hr-emp-name" class="input-field" placeholder="Alex Rivera" required />
           </div>
 
           <div class="form-group">
-            <label for="hr-emp-prefix">New Email ID Prefix</label>
+            <label for="hr-emp-prefix">Mailbox ID &amp; Domain</label>
             <div class="domain-input-group">
-              <input type="text" id="hr-emp-prefix" class="input-field" placeholder="sarah" required />
-              <span id="hr-domain-suffix" class="domain-suffix">@yourdomain.com</span>
+              <input type="text" id="hr-emp-prefix" class="input-field" placeholder="alex" required />
+              <select id="hr-domain-select" class="domain-select-suffix" title="Choose Domain"></select>
             </div>
           </div>
 
           <div class="form-group">
             <label for="hr-emp-dept">Department</label>
-            <input type="text" id="hr-emp-dept" class="input-field" placeholder="Sales / Support" value="Operations" required />
+            <input type="text" id="hr-emp-dept" class="input-field" placeholder="Operations" value="Operations" required />
           </div>
 
           <div class="form-group">
@@ -1082,11 +1464,11 @@
           </div>
 
           <div class="form-group">
-            <label for="hr-emp-pin">Login PIN</label>
+            <label for="hr-emp-pin">Security PIN</label>
             <input type="text" id="hr-emp-pin" class="input-field" placeholder="4-digit PIN" maxlength="8" required />
           </div>
 
-          <div class="form-group hr-submit-col">
+          <div class="form-group">
             <label>&nbsp;</label>
             <button type="submit" id="hr-add-btn" class="btn btn-primary btn-block">
               + Create ID
@@ -1096,20 +1478,19 @@
 
         <div id="hr-feedback" class="alert-box hidden"></div>
 
-        <!-- Employee Directory Table -->
         <div class="table-wrapper">
           <table class="hr-table">
             <thead>
               <tr>
-                <th>Employee</th>
-                <th>Assigned Email ID</th>
+                <th>Member</th>
+                <th>Assigned Address</th>
                 <th>Department &amp; Role</th>
                 <th>Status</th>
                 <th class="text-right">HR Actions</th>
               </tr>
             </thead>
             <tbody id="hr-employee-tbody">
-              <tr><td colspan="5" class="text-center">Loading employees...</td></tr>
+              <tr><td colspan="5" class="text-center">Loading directory...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1120,7 +1501,61 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- Modular Frontend Scripts -->
+  <!-- Interactive Ambient Spotlight & Mobile Drawer Controller (Non-intrusive) -->
+  <script>
+    (function () {
+      // Mouse-following ambient spotlight
+      let rafPending = false;
+      window.addEventListener('pointermove', (e) => {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          document.documentElement.style.setProperty('--mouse-x', e.clientX + 'px');
+          document.documentElement.style.setProperty('--mouse-y', e.clientY + 'px');
+          rafPending = false;
+        });
+      }, { passive: true });
+
+      // Mobile Navigation Drawer & Reader Slide-over
+      document.addEventListener('DOMContentLoaded', () => {
+        const sidebar = document.getElementById('app-sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        const menuBtn = document.getElementById('mobile-menu-btn');
+        const readerCol = document.getElementById('message-reader-column');
+        const readerBackBtn = document.getElementById('reader-back-btn');
+        const msgList = document.getElementById('message-list-container');
+
+        function closeDrawer() {
+          sidebar?.classList.remove('open');
+          backdrop?.classList.remove('open');
+        }
+
+        menuBtn?.addEventListener('click', () => {
+          sidebar?.classList.toggle('open');
+          backdrop?.classList.toggle('open');
+        });
+
+        backdrop?.addEventListener('click', closeDrawer);
+
+        document.querySelectorAll('.nav-link').forEach((btn) => {
+          btn.addEventListener('click', closeDrawer);
+        });
+
+        // Open mobile reader when clicking any message item
+        msgList?.addEventListener('click', (e) => {
+          if (e.target.closest('.message-item') && window.innerWidth <= 820) {
+            readerCol?.classList.add('mobile-open');
+          }
+        });
+
+        readerBackBtn?.addEventListener('click', () => {
+          readerCol?.classList.remove('mobile-open');
+        });
+      });
+    })();
+  </script>
+
+  <!-- Preserved Modular Frontend Scripts -->
   <script src="app.js"></script>
   <script src="sendmail.js"></script>
   <script src="hr.js"></script>
