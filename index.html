@@ -1343,7 +1343,7 @@
           <div class="form-group">
             <label for="hr-emp-prefix">Email Prefix &amp; Domain</label>
             <div class="domain-input-group">
-              <input type="text" id="hr-emp-prefix" class="input-field" placeholder="alex" required />
+              <input type="text" id="hr-emp-prefix" class="input-field" placeholder="name" required />
               <select id="hr-domain-select" class="domain-select-suffix"></select>
             </div>
           </div>
@@ -1363,9 +1363,15 @@
           </div>
 
           <div class="form-group">
-            <label for="hr-emp-pin">Security PIN</label>
-            <input type="text" id="hr-emp-pin" class="input-field" placeholder="4-digit PIN" maxlength="8" required />
-          </div>
+  <label for="hr-emp-pin">Account Password</label>
+  <input
+    type="password"
+    id="hr-emp-pin"
+    placeholder="Create a strong password"
+    autocomplete="new-password"
+    required
+  />
+</div>
 
           <div class="form-group">
             <label>&nbsp;</label>
