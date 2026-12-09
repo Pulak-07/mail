@@ -21,9 +21,12 @@ module.exports = async function handler(req, res) {
     }
 
     const mail = payload.data;
-    const emailId = mail.email_id || '';
+    const emailId = mail.email_id || mail.id || '';
     const sender = mail.from || 'unknown@sender.com';
-    const recipient = Array.isArray(mail.to) ? mail.to[0] : (mail.to || '');
+    const rawRecipient = Array.isArray(mail.to) ? mail.to[0] : (mail.to || '');
+    // Extract clean email address if formatted as "Name <user@domain.com>"
+    const recipientMatch = String(rawRecipient).match(/<([^>]+)>/);
+    const recipient = (recipientMatch ? recipientMatch[1] : rawRecipient).trim().toLowerCase();
     const subject = mail.subject || '(No Subject)';
 
     const supabaseUrl = (process.env.SUPABASE_URL || 'https://cmbcijdgxpgrpcdqdnly.supabase.co').trim();
@@ -34,32 +37,47 @@ module.exports = async function handler(req, res) {
     ).trim();
 
     // Resolve Resend API key (supports domain-specific RESEND_KEY_<DOMAIN> or default RESEND_API_KEY)
-    const domainPart = String(recipient).toLowerCase().split('@')[1] || '';
+    const domainPart = recipient.split('@')[1] || '';
     const domainEnvKey = 'RESEND_KEY_' + domainPart.toUpperCase().replace(/[^A-Z0-9]/g, '_');
     const resendApiKey = (process.env[domainEnvKey] || process.env.RESEND_API_KEY || '').trim();
 
+    let bodyHtml = mail.html || (mail.text ? mail.text.replace(/\n/g, '<br>') : '');
+
+    // Fetch full inbound email content from Resend Receiving API
+    if (!bodyHtml && emailId && resendApiKey) {
     let bodyHtml = mail.html || mail.text || '';
 
     // Fetch full inbound email body from Resend Receiving API if not included in webhook payload
     if (!bodyHtml && emailId && resendApiKey) {
-      try {
-        const contentRes = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${resendApiKey}`
+      const endpoints = [
+        `https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`,
+        `https://api.resend.com/emails/${encodeURIComponent(emailId)}`
+      ];
+
+      for (const endpoint of endpoints) {
+        try {
+          const contentRes = await fetch(endpoint, {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`
+            }
+          });
+          if (contentRes.ok) {
+            const rawJson = await contentRes.json();
+            const fullEmail = rawJson.data || rawJson;
+            bodyHtml = fullEmail.html || (fullEmail.text ? fullEmail.text.replace(/\n/g, '<br>') : '');
+            if (bodyHtml) break;
           }
-        });
-        if (contentRes.ok) {
-          const fullEmail = await contentRes.json();
-          bodyHtml = fullEmail.html || (fullEmail.text ? fullEmail.text.replace(/\n/g, '<br>') : '');
+        } catch (fetchErr) {
+          console.warn('Resend fetch attempt failed:', fetchErr.message);
         }
-      } catch (fetchErr) {
-        console.warn('Could not fetch inbound email body from Resend:', fetchErr.message);
       }
     }
 
     if (!bodyHtml) {
-      bodyHtml = '<p>(No message body)</p>';
+      bodyHtml = resendApiKey
+        ? '<p>(No message body)</p>'
+        : '<p>(Message body unavailable — add RESEND_API_KEY in Vercel Environment Variables)</p>';
     }
 
     // Save inbound message directly into Supabase
