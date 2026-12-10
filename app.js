@@ -16,7 +16,7 @@ window.AppState = {
   config: {
     supabaseUrl: 'https://cmbcijdgxpgrpcdqdnly.supabase.co',
     supabaseAnonKey: 'sb_publishable_Esyn9Spn0FlArc66d-ukmw_YIjNlKM4',
-    appsScriptUrl: 'https://script.google.com/macros/s/AKfycbxjfGKRw3m_yUJZGyeCdCe3k7FmREmkHFzgCePzfisNI-v7GsJSyaX1F0YRDiYH4NbQ/exec',
+    appsScriptUrl: 'https://script.google.com/macros/s/AKfycbwHro046LQtg1u5AhXG_mGhmc55UJDIF81jSzj64jebVnpBDgu36tqU2Z26Qgqi24A1/exec',
     mailDomain: 'pulakchakma.info.mp',
     mailDomains: ['pulakchakma.info.mp', 'pulakchakma.dev.cv', 'sec-a-bnsck27.info.mp']
   },
