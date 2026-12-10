@@ -442,6 +442,13 @@ window.renderMessageList = function () {
   else if (folder === 'outbound') filtered = userSent;
   else if (folder === 'all' && canViewAllTeamMail) filtered = window.AppState.messages;
   else filtered = userInbox;
+
+  if (searchQuery) {
+    filtered = filtered.filter(
+      (m) =>
+        (m.sender || '').toLowerCase().includes(searchQuery) ||
+        (m.recipient || '').toLowerCase().includes(searchQuery) ||
+        (m.subject || '').toLowerCase().includes(searchQuery)
     );
   }
 
