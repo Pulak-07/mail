@@ -1,7 +1,65 @@
-function formatSignatureHtml(rawSig) {
+/**
+ * ============================================================================
+ * REDONE MAIL — OUTBOUND SENDMAIL MODULE (sendmail.js)
+ * - Populates verified sender accounts dynamically
+ * - Supports personal HTML/text signature + Admin/HR global organization footer
+ * - Dispatches emails through Google Apps Script -> Domain-Matched Resend API
+ * ============================================================================
+ */
+
+document.addEventListener('DOMContentLoaded', () => {
+  const composeModal = document.getElementById('compose-modal');
+  const openBtn = document.getElementById('open-compose-btn');
+  const closeBtn = document.getElementById('close-compose-btn');
+  const cancelBtn = document.getElementById('cancel-compose-btn');
+  const composeForm = document.getElementById('compose-form');
+  const replyBtn = document.getElementById('reply-btn');
+  const forwardBtn = document.getElementById('forward-btn');
+
+  /**
+   * Populate "From" dropdown with current user's active account (or all active
+   * accounts if logged in as HR/Admin)
+   */
+  function populateSenderDropdown() {
+    const select = document.getElementById('compose-from');
+    const user = window.AppState?.currentUser;
+    if (!select || !user) return;
+
+    const role = String(user.role || '').toLowerCase();
+    const canSendAsTeam = role === 'hr' || role === 'admin';
+    const employees = Array.isArray(window.AppState?.employees) ? window.AppState.employees : [];
+    const activeAccounts = employees.filter((emp) => emp.is_active !== false);
+
+    let senderList = [user];
+    if (canSendAsTeam && activeAccounts.length > 0) {
+      senderList = activeAccounts;
+    }
+
+    select.innerHTML = senderList
+      .map((acc) => {
+        const isSelected = String(acc.email_address).toLowerCase() === String(user.email_address).toLowerCase();
+        const safeEmail = String(acc.email_address || '').replace(/"/g, '&quot;');
+        const safeName = String(acc.employee_name || '').replace(/"/g, '&quot;');
+        return `<option value="${safeEmail}" data-name="${safeName}" ${isSelected ? 'selected' : ''}>${safeName} &lt;${safeEmail}&gt;</option>`;
+      })
+      .join('');
+  }
+
+  function getSignatureStorageKey() {
+    const email = (window.AppState?.currentUser?.email_address || 'default').toLowerCase();
+    return `redone_sig_${email}`;
+  }
+
+  function getDefaultSignature() {
+    const user = window.AppState?.currentUser;
+    if (!user) return '';
+    return `${user.employee_name || ''}\n${user.department || 'Team'} · REDONE Mail`;
+  }
+
+  function formatSignatureHtml(rawSig) {
     const trimmed = String(rawSig || '').trim();
     if (!trimmed) return '';
-    // Detect if user entered custom HTML tags; if so, preserve their HTML directly
+    // Preserve raw HTML if tags are present; otherwise escape & convert line breaks
     const containsHtmlTags = /<\/?[a-z][\s\S]*>/i.test(trimmed);
     if (containsHtmlTags) {
       return trimmed;
@@ -85,6 +143,7 @@ function formatSignatureHtml(rawSig) {
     populateSenderDropdown();
     await window.syncGlobalFooter();
     loadSignatureControls();
+
     const toEl = document.getElementById('compose-to');
     const subjEl = document.getElementById('compose-subject');
     const bodyEl = document.getElementById('compose-body');
