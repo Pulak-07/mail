@@ -10,8 +10,8 @@
 window.AppState = {
   branding: {
     APP_NAME: 'REDONE',
-    FAVICON_URL: '',
-    LOGO_URL: ''
+    FAVICON_URL: 'https://mqkumbvzqjolyjmwmgcf.supabase.co/storage/v1/object/public/bnsck/gallery/1796902433427_logo.png',
+    LOGO_URL: 'https://mqkumbvzqjolyjmwmgcf.supabase.co/storage/v1/object/public/bnsck/gallery/1796902478185_Futuristic_REDONE_IT_Tech_Logo.png'
   },
   config: {
     supabaseUrl: 'https://cmbcijdgxpgrpcdqdnly.supabase.co',
