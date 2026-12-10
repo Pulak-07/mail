@@ -65,6 +65,78 @@
       --cursor-y: 50%;
     }
 
+    html.light {
+      --bg-base: #f4f5f8;
+      --bg-panel: rgba(255, 255, 255, 0.86);
+      --bg-card: rgba(255, 255, 255, 0.94);
+      --bg-elevated: #ffffff;
+      --bg-hover: rgba(15, 23, 42, 0.05);
+      --bg-active: rgba(124, 58, 237, 0.12);
+
+      --border-hairline: rgba(15, 23, 42, 0.1);
+      --border-glass: rgba(15, 23, 42, 0.15);
+      --border-accent: rgba(124, 58, 237, 0.45);
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --accent: #7c3aed;
+      --accent-light: #6d28d9;
+      --accent-indigo: #4f46e5;
+      --accent-glow: rgba(124, 58, 237, 0.18);
+
+      --shadow-xl: 0 20px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    html.light .ambient-stage {
+      background:
+        radial-gradient(ellipse at 18% 12%, rgba(124, 58, 237, 0.09), transparent 45%),
+        radial-gradient(ellipse at 82% 88%, rgba(79, 70, 229, 0.08), transparent 48%),
+        #f4f5f8;
+    }
+
+    html.light .ambient-dots {
+      background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+    }
+
+    html.light .login-card,
+    html.light .sidebar,
+    html.light .message-list-column,
+    html.light .modal-card {
+      background: rgba(255, 255, 255, 0.9);
+    }
+
+    html.light .message-reader-column {
+      background: rgba(241, 245, 249, 0.65);
+    }
+
+    html.light .input-field {
+      background: #ffffff;
+      color: var(--text-primary);
+    }
+
+    html.light select.input-field option {
+      background: #ffffff;
+      color: #0f172a;
+    }
+
+    html.light .msg-subject,
+    html.light .reader-body {
+      color: #1e293b;
+    }
+
+    html.light .nav-link.active {
+      color: var(--accent);
+    }
+
+    html.light .btn-icon,
+    html.light .copy-email-btn,
+    html.light .domain-item-pill {
+      background: rgba(15, 23, 42, 0.05);
+      color: var(--text-primary);
+    }
+
     *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
@@ -995,6 +1067,33 @@
       gap: 8px;
     }
 
+    .corner-theme-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 95;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .corner-theme-btn:hover {
+      transform: translateY(-1px) scale(1.05);
+      border-color: var(--accent);
+      box-shadow: 0 8px 24px var(--accent-glow);
+    }
+
     .toast {
       background: rgba(16, 16, 24, 0.96);
       border: 1px solid var(--border-accent);
@@ -1064,6 +1163,9 @@
     <div class="cursor-aura"></div>
   </div>
 
+  <!-- FLOATING CORNER THEME CONVERTER -->
+  <button type="button" class="corner-theme-btn theme-toggle-btn" title="Toggle Dark / Light Theme" aria-label="Toggle Theme">☀️</button>
+
   <!-- 1. LOGIN SCREEN -->
   <section id="login-view" class="login-wrapper">
     <div class="login-card">
@@ -1101,14 +1203,14 @@
         </div>
 
         <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
-          Login
+          Continue to Inbox
         </button>
       </form>
 
       <div id="login-error" class="alert-box error hidden" style="margin-top: 14px;"></div>
 
       <div class="login-footer-note">
-        Developed by <a href="https://pulakchakma.dev.cv"> Pulak Chakma </a>
+        Developed by <a href="https://pulakchakma.dev.cv" target="_blank" rel="noopener noreferrer" style="color: var(--accent-light); text-decoration: none; font-weight: 500;">Pulak Chakma </a>
       </div>
     </div>
   </section>
@@ -1157,7 +1259,7 @@
           <span>Sent</span>
           <span id="count-sent" class="counter-badge">0</span>
         </button>
-        <button class="nav-link" data-folder="all">
+        <button id="nav-all-team-mail" class="nav-link hidden" data-folder="all">
           <span>All Team Mail</span>
           <span id="count-all" class="counter-badge">0</span>
         </button>
@@ -1365,6 +1467,24 @@
   <!-- Ambient Cursor Aura & Mobile Navigation Controller -->
   <script>
     (function () {
+      // Dark / Light Theme Persistence & Switcher
+      const savedTheme = localStorage.getItem('redone_theme') || 'dark';
+      function applyTheme(theme) {
+        const htmlEl = document.documentElement;
+        if (theme === 'light') {
+          htmlEl.classList.remove('dark');
+          htmlEl.classList.add('light');
+        } else {
+          htmlEl.classList.remove('light');
+          htmlEl.classList.add('dark');
+        }
+        document.querySelectorAll('.theme-toggle-btn').forEach((btn) => {
+          btn.textContent = theme === 'light' ? '🌙' : '☀️';
+          btn.title = theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode';
+        });
+      }
+      applyTheme(savedTheme);
+
       let rafTicking = false;
       window.addEventListener('pointermove', (e) => {
         if (rafTicking) return;
@@ -1377,6 +1497,15 @@
       }, { passive: true });
 
       document.addEventListener('DOMContentLoaded', () => {
+        applyTheme(localStorage.getItem('redone_theme') || 'dark');
+        document.querySelectorAll('.theme-toggle-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const nextTheme = document.documentElement.classList.contains('light') ? 'dark' : 'light';
+            localStorage.setItem('redone_theme', nextTheme);
+            applyTheme(nextTheme);
+          });
+        });
+
         const sidebar = document.getElementById('app-sidebar');
         const backdrop = document.getElementById('sidebar-backdrop');
         const menuBtn = document.getElementById('mobile-menu-btn');
