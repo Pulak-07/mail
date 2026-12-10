@@ -3,7 +3,7 @@
  * REDONE MAIL — HR & MULTI-DOMAIN EMPLOYEE MANAGEMENT SYSTEM (hr.js)
  * - Strictly isolates verified domains so comma-separated strings NEVER leak
  *   into employee email addresses.
- * - Supports full alphanumeric passwords for employee accounts.
+ * - Uses the `password` column cleanly across Apps Script & Supabase.
  * - Enforces HR role checks (`role === 'hr'`) for managing employee accounts.
  * ============================================================================
  */
@@ -439,7 +439,7 @@
                 domain: selectedDomain,
                 department: department,
                 role: role,
-                access_pin: password
+                password: password
               })
             });
 
@@ -458,7 +458,7 @@
                 email_address: fullEmail,
                 department: department,
                 role: role,
-                access_pin: password,
+                password: password,
                 is_active: true
               }
             ]);
