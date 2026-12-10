@@ -245,9 +245,8 @@ async function handleLogin(e) {
 
     const { data, error } = await window.AppState.supabase
       .from('mail_accounts')
-      .select('id, employee_name, email_address, role, department, is_active')
+      .select('id, employee_name, email_address, role, department, password, is_active')
       .ilike('email_address', email)
-      .eq('password', password)
       .limit(1);
 
     if (error) {
@@ -255,14 +254,19 @@ async function handleLogin(e) {
     }
 
     if (!data || data.length === 0) {
-      throw new Error('Invalid email address or password.');
+      throw new Error('Account not found for this email address.');
     }
 
     const user = data[0];
+    if (String(user.password || '').trim() !== password) {
+      throw new Error('Incorrect password. Please try again.');
+    }
+
     if (user.is_active === false) {
       throw new Error('Your account has been terminated by HR.');
     }
 
+    delete user.password;
     window.AppState.currentUser = user;
     sessionStorage.setItem('teammail_user', JSON.stringify(user));
     await enterWorkspace();
@@ -296,6 +300,17 @@ async function enterWorkspace() {
   if (nameEl) nameEl.textContent = user.employee_name || '';
   if (emailEl) emailEl.textContent = user.email_address || '';
   if (roleEl) roleEl.textContent = user.role || '';
+
+  // Restrict "All Team Mail" visibility strictly to Admin & HR roles
+  const userRole = String(user.role || '').toLowerCase();
+  const canViewAllTeamMail = userRole === 'admin' || userRole === 'hr';
+  const allTeamNavBtn = document.getElementById('nav-all-team-mail');
+  if (allTeamNavBtn) {
+    allTeamNavBtn.classList.toggle('hidden', !canViewAllTeamMail);
+  }
+  if (!canViewAllTeamMail && window.AppState.activeFolder === 'all') {
+    window.AppState.activeFolder = 'inbound';
+  }
 
   if (typeof window.syncDomains === 'function') await window.syncDomains();
   if (typeof window.syncEmployees === 'function') await window.syncEmployees();
@@ -398,7 +413,13 @@ window.renderMessageList = function () {
 
   const searchInput = document.getElementById('mail-search-input');
   const searchQuery = (searchInput?.value || '').toLowerCase();
-  const folder = window.AppState.activeFolder;
+  const userRole = String(user.role || '').toLowerCase();
+  const canViewAllTeamMail = userRole === 'admin' || userRole === 'hr';
+  let folder = window.AppState.activeFolder;
+  if (folder === 'all' && !canViewAllTeamMail) {
+    folder = 'inbound';
+    window.AppState.activeFolder = 'inbound';
+  }
   const userEmail = (user.email_address || '').toLowerCase();
 
   const userInbox = window.AppState.messages.filter(
@@ -414,19 +435,13 @@ window.renderMessageList = function () {
 
   if (countInbox) countInbox.textContent = userInbox.length;
   if (countSent) countSent.textContent = userSent.length;
-  if (countAll) countAll.textContent = window.AppState.messages.length;
+  if (countAll) countAll.textContent = canViewAllTeamMail ? window.AppState.messages.length : 0;
 
   let filtered = [];
   if (folder === 'inbound') filtered = userInbox;
   else if (folder === 'outbound') filtered = userSent;
-  else filtered = window.AppState.messages;
-
-  if (searchQuery) {
-    filtered = filtered.filter(
-      (m) =>
-        (m.subject || '').toLowerCase().includes(searchQuery) ||
-        (m.sender || '').toLowerCase().includes(searchQuery) ||
-        (m.recipient || '').toLowerCase().includes(searchQuery)
+  else if (folder === 'all' && canViewAllTeamMail) filtered = window.AppState.messages;
+  else filtered = userInbox;
     );
   }
 
@@ -551,13 +566,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.querySelectorAll('.nav-link[data-folder]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const targetFolder = btn.dataset.folder;
+      const role = String(window.AppState.currentUser?.role || '').toLowerCase();
+      if (targetFolder === 'all' && role !== 'admin' && role !== 'hr') {
+        window.showToast('Access restricted to Admin & HR');
+        return;
+      }
+
       document.querySelectorAll('.nav-link[data-folder]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
-      window.AppState.activeFolder = btn.dataset.folder;
+      window.AppState.activeFolder = targetFolder;
 
       const titles = { inbound: 'Inbox', outbound: 'Sent', all: 'All Team Mail' };
       const folderTitle = document.getElementById('folder-title');
-      if (folderTitle) folderTitle.textContent = titles[btn.dataset.folder] || 'Mailbox';
+      if (folderTitle) folderTitle.textContent = titles[targetFolder] || 'Mailbox';
       window.renderMessageList();
     });
   });
