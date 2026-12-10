@@ -16,6 +16,12 @@
     return Boolean(user && String(user.role || '').toLowerCase() === 'hr');
   }
 
+  function isCurrentUserAdminOrHr() {
+    const user = window.AppState && window.AppState.currentUser;
+    const role = String(user?.role || '').toLowerCase();
+    return role === 'hr' || role === 'admin';
+  }
+
   function safeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -347,13 +353,33 @@
     if (openHrBtn && hrModal) {
       openHrBtn.addEventListener('click', async () => {
         const isHr = isCurrentUserHr();
+        const canEditFooter = isCurrentUserAdminOrHr();
         if (addForm) {
           addForm.style.display = isHr ? 'grid' : 'none';
+        }
+
+        const footerBox = document.getElementById('hr-global-footer-box');
+        const footerInput = document.getElementById('hr-global-footer-input');
+        const footerPreview = document.getElementById('hr-global-footer-preview');
+        if (footerBox) {
+          footerBox.classList.toggle('hidden', !canEditFooter);
+        }
+        if (canEditFooter && footerInput) {
+          if (typeof window.syncGlobalFooter === 'function') {
+            await window.syncGlobalFooter();
+          }
+          footerInput.value = window.AppState.globalFooter || '';
+          if (footerPreview) {
+            footerPreview.innerHTML = footerInput.value || '<span style="color:var(--text-muted);font-style:italic;">No global organization footer set</span>';
+          }
         }
 
         if (permissionBanner) {
           if (isHr) {
             permissionBanner.textContent = 'HR Mode Active: Domains are synced from your Vercel & Apps Script Secrets.';
+            permissionBanner.className = 'alert-box info';
+          } else if (canEditFooter) {
+            permissionBanner.textContent = 'Admin Mode: You can update the Global Organization Mail Footer below. Employee creation requires HR role.';
             permissionBanner.className = 'alert-box info';
           } else {
             permissionBanner.textContent = 'Read-Only Directory: Only users with the HR role can manage employee accounts.';
@@ -366,6 +392,47 @@
         await window.syncDomains();
         await window.syncEmployees();
         hrModal.classList.remove('hidden');
+      });
+    }
+
+    const footerInputEl = document.getElementById('hr-global-footer-input');
+    const footerPreviewEl = document.getElementById('hr-global-footer-preview');
+    const saveFooterBtn = document.getElementById('save-global-footer-btn');
+
+    if (footerInputEl && footerPreviewEl) {
+      footerInputEl.addEventListener('input', () => {
+        footerPreviewEl.innerHTML = footerInputEl.value.trim() || '<span style="color:var(--text-muted);font-style:italic;">No global organization footer set</span>';
+      });
+    }
+
+    if (saveFooterBtn && footerInputEl) {
+      saveFooterBtn.addEventListener('click', async () => {
+        if (!isCurrentUserAdminOrHr()) return;
+        const val = footerInputEl.value.trim();
+        saveFooterBtn.disabled = true;
+        saveFooterBtn.textContent = 'Saving...';
+
+        try {
+          localStorage.setItem('redone_global_footer', val);
+          window.AppState.globalFooter = val;
+
+          if (window.AppState?.supabase) {
+            const { error } = await window.AppState.supabase
+              .from('mail_settings')
+              .upsert(
+                { setting_key: 'global_mail_footer', setting_value: val, updated_at: new Date().toISOString() },
+                { onConflict: 'setting_key' }
+              );
+            if (error) throw new Error(error.message);
+          }
+
+          window.showToast?.('Global organization mail footer saved!');
+        } catch (err) {
+          window.showToast?.('Saved locally (run schema.sql to sync across devices)');
+        } finally {
+          saveFooterBtn.disabled = false;
+          saveFooterBtn.textContent = 'Save Global Footer';
+        }
       });
     }
 
