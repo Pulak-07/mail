@@ -31,7 +31,7 @@ module.exports = function handler(req, res) {
     supabaseAnonKey: (process.env.SUPABASE_ANON_KEY || 'sb_publishable_Esyn9Spn0FlArc66d-ukmw_YIjNlKM4').trim(),
     appsScriptUrl: (
       process.env.APPS_SCRIPT_URL ||
-      'https://script.google.com/macros/s/AKfycbxjfGKRw3m_yUJZGyeCdCe3k7FmREmkHFzgCePzfisNI-v7GsJSyaX1F0YRDiYH4NbQ/exec'
+      'https://script.google.com/macros/s/AKfycbwHro046LQtg1u5AhXG_mGhmc55UJDIF81jSzj64jebVnpBDgu36tqU2Z26Qgqi24A1/exec'
     ).trim(),
     mailDomain: mailDomains[0] || 'pulakchakma.info.mp',
     mailDomains: mailDomains
