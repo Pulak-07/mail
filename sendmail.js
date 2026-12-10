@@ -1,42 +1,90 @@
-/**
- * ============================================================================
- * DEDICATED SEND MAIL MODULE (sendmail.js)
- * Handles Compose Modal, Reply, Forward, and dispatching outbound emails
- * through the Google Apps Script -> Resend API pipeline.
- * ============================================================================
- */
-
-document.addEventListener('DOMContentLoaded', () => {
-  const composeModal = document.getElementById('compose-modal');
-  const openBtn = document.getElementById('open-compose-btn');
-  const closeBtn = document.getElementById('close-compose-btn');
-  const cancelBtn = document.getElementById('cancel-compose-btn');
-  const composeForm = document.getElementById('compose-form');
-  const replyBtn = document.getElementById('reply-btn');
-  const forwardBtn = document.getElementById('forward-btn');
-
-  function populateSenderDropdown() {
-    const select = document.getElementById('compose-from');
-    const currentUser = window.AppState?.currentUser;
-    if (!select || !currentUser) return;
-
-    const allowedSenders =
-      currentUser.role === 'admin' || currentUser.role === 'hr'
-        ? (window.AppState.employees || []).filter((e) => e.is_active !== false)
-        : [currentUser];
-
-    select.innerHTML = allowedSenders
-      .map(
-        (emp) =>
-          `<option value="${emp.email_address}" data-name="${emp.employee_name}">
-            ${emp.employee_name} &lt;${emp.email_address}&gt;
-          </option>`
-      )
-      .join('');
+function formatSignatureHtml(rawSig) {
+    const trimmed = String(rawSig || '').trim();
+    if (!trimmed) return '';
+    // Detect if user entered custom HTML tags; if so, preserve their HTML directly
+    const containsHtmlTags = /<\/?[a-z][\s\S]*>/i.test(trimmed);
+    if (containsHtmlTags) {
+      return trimmed;
+    }
+    return trimmed
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
   }
 
-  function openComposeModal(prefill = {}) {
+  window.syncGlobalFooter = async function () {
+    const cached = localStorage.getItem('redone_global_footer');
+    if (cached !== null && window.AppState) {
+      window.AppState.globalFooter = cached;
+    }
+    try {
+      if (window.AppState?.supabase) {
+        const { data, error } = await window.AppState.supabase
+          .from('mail_settings')
+          .select('setting_value')
+          .eq('setting_key', 'global_mail_footer')
+          .maybeSingle();
+
+        if (!error && data && typeof data.setting_value === 'string') {
+          window.AppState.globalFooter = data.setting_value;
+          localStorage.setItem('redone_global_footer', data.setting_value);
+        }
+      }
+    } catch (err) {
+      console.warn('Using cached global footer:', err);
+    }
+    return window.AppState?.globalFooter || '';
+  };
+
+  function getCombinedFooterHtml(personalRaw) {
+    const personalHtml = formatSignatureHtml(personalRaw);
+    const orgHtml = formatSignatureHtml(window.AppState?.globalFooter || '');
+    if (personalHtml && orgHtml) {
+      return `${personalHtml}<div style="margin-top:10px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:12px;color:#64748b;">${orgHtml}</div>`;
+    }
+    return personalHtml || orgHtml || '';
+  }
+
+  function updateSignaturePreview() {
+    const sigBox = document.getElementById('compose-signature');
+    const previewEl = document.getElementById('compose-signature-preview');
+    const includeToggle = document.getElementById('compose-include-sig');
+    if (!sigBox || !previewEl) return;
+
+    if (includeToggle && !includeToggle.checked) {
+      previewEl.innerHTML = '<span style="color:var(--text-muted);font-style:italic;">Footer disabled for this message</span>';
+      return;
+    }
+
+    const html = getCombinedFooterHtml(sigBox.value);
+    previewEl.innerHTML = html || '<span style="color:var(--text-muted);font-style:italic;">(Empty footer)</span>';
+  }
+
+  function loadSignatureControls() {
+    const sigBox = document.getElementById('compose-signature');
+    const includeToggle = document.getElementById('compose-include-sig');
+    if (!sigBox) return;
+
+    const saved = localStorage.getItem(getSignatureStorageKey());
+    sigBox.value = saved !== null ? saved : getDefaultSignature();
+
+    const savedEnabled = localStorage.getItem(`${getSignatureStorageKey()}_enabled`);
+    if (includeToggle) {
+      includeToggle.checked = savedEnabled === null ? true : savedEnabled === 'true';
+    }
+    updateSignaturePreview();
+  }
+
+  const sigTextarea = document.getElementById('compose-signature');
+  const sigCheckbox = document.getElementById('compose-include-sig');
+  if (sigTextarea) sigTextarea.addEventListener('input', updateSignaturePreview);
+  if (sigCheckbox) sigCheckbox.addEventListener('change', updateSignaturePreview);
+
+  async function openComposeModal(prefill = {}) {
     populateSenderDropdown();
+    await window.syncGlobalFooter();
+    loadSignatureControls();
     const toEl = document.getElementById('compose-to');
     const subjEl = document.getElementById('compose-subject');
     const bodyEl = document.getElementById('compose-body');
@@ -96,7 +144,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const toEmail = (document.getElementById('compose-to')?.value || '').trim();
       const subject = (document.getElementById('compose-subject')?.value || '').trim();
       const rawBody = document.getElementById('compose-body')?.value || '';
-      const htmlBody = rawBody.replace(/\n/g, '<br>');
+      const rawSig = (document.getElementById('compose-signature')?.value || '').trim();
+      const includeSig = document.getElementById('compose-include-sig')?.checked;
+
+      // Persist user's signature preferences per email account
+      localStorage.setItem(getSignatureStorageKey(), rawSig);
+      localStorage.setItem(`${getSignatureStorageKey()}_enabled`, String(Boolean(includeSig)));
+
+      let htmlBody = rawBody.replace(/\n/g, '<br>');
+      if (includeSig) {
+        const combinedFooter = getCombinedFooterHtml(rawSig);
+        if (combinedFooter) {
+          htmlBody += `<br><br><div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;line-height:1.5;">${combinedFooter}</div>`;
+        }
+      }
 
       const submitBtn = document.getElementById('send-mail-submit-btn');
       const feedback = document.getElementById('compose-feedback');
