@@ -1,11 +1,10 @@
 /**
  * ============================================================================
- * REDONE MAIL — OUTBOUND SENDMAIL MODULE (sendmail.js)
- * - Populates verified sender accounts dynamically
- * - Supports personal HTML/text signature + Admin/HR global organization footer
- * - Dispatches emails through Google Apps Script -> Domain-Matched Resend API
- * - Records every outbound email in `mail_audit_logs` to track which Admin/HR
- *   or employee account actually sent the message
+ * REDONE MAIL — OUTBOUND SENDMAIL, PERSONAL SIGNATURE, DRAFTS & LIVE TEAM CHAT
+ * - Syncs personal signature per user (Supabase + localStorage)
+ * - Supports saving, resuming, and deleting Mail Drafts
+ * - Handles 0.8s silent background-synced User-to-User Team Live Chat
+ * - Records every outbound email in `mail_audit_logs`
  * ============================================================================
  */
 
@@ -15,8 +14,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeBtn = document.getElementById('close-compose-btn');
   const cancelBtn = document.getElementById('cancel-compose-btn');
   const composeForm = document.getElementById('compose-form');
+  const saveDraftBtn = document.getElementById('save-draft-btn');
   const replyBtn = document.getElementById('reply-btn');
   const forwardBtn = document.getElementById('forward-btn');
+
+  function safeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   function populateSenderDropdown() {
     const select = document.getElementById('compose-from');
@@ -36,8 +44,8 @@ document.addEventListener('DOMContentLoaded', () => {
     select.innerHTML = senderList
       .map((acc) => {
         const isSelected = String(acc.email_address).toLowerCase() === String(user.email_address).toLowerCase();
-        const safeEmail = String(acc.email_address || '').replace(/"/g, '&quot;');
-        const safeName = String(acc.employee_name || '').replace(/"/g, '&quot;');
+        const safeEmail = safeHtml(acc.email_address);
+        const safeName = safeHtml(acc.employee_name);
         return `<option value="${safeEmail}" data-name="${safeName}" ${isSelected ? 'selected' : ''}>${safeName} &lt;${safeEmail}&gt;</option>`;
       })
       .join('');
@@ -67,6 +75,46 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/>/g, '&gt;')
       .replace(/\n/g, '<br>');
   }
+
+  window.syncPersonalSignature = async function () {
+    const user = window.AppState?.currentUser;
+    if (!user) return '';
+    const key = getSignatureStorageKey();
+    let sig = localStorage.getItem(key);
+
+    try {
+      if (window.AppState?.supabase && user.id) {
+        const { data, error } = await window.AppState.supabase
+          .from('mail_accounts')
+          .select('personal_signature')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (!error && data && typeof data.personal_signature === 'string' && data.personal_signature.trim() !== '') {
+          sig = data.personal_signature;
+          localStorage.setItem(key, sig);
+        }
+      }
+    } catch (err) {
+      console.warn('Using local personal signature:', err);
+    }
+
+    return sig !== null ? sig : getDefaultSignature();
+  };
+
+  window.savePersonalSignature = async function (rawSig) {
+    const user = window.AppState?.currentUser;
+    if (!user) return;
+    const key = getSignatureStorageKey();
+    localStorage.setItem(key, rawSig);
+
+    if (window.AppState?.supabase && user.id) {
+      await window.AppState.supabase
+        .from('mail_accounts')
+        .update({ personal_signature: rawSig })
+        .eq('id', user.id);
+    }
+  };
 
   window.syncGlobalFooter = async function () {
     const cached = localStorage.getItem('redone_global_footer');
@@ -116,13 +164,12 @@ document.addEventListener('DOMContentLoaded', () => {
     previewEl.innerHTML = html || '<span style="color:var(--text-muted);font-style:italic;">(Empty footer)</span>';
   }
 
-  function loadSignatureControls() {
+  async function loadSignatureControls() {
     const sigBox = document.getElementById('compose-signature');
     const includeToggle = document.getElementById('compose-include-sig');
     if (!sigBox) return;
 
-    const saved = localStorage.getItem(getSignatureStorageKey());
-    sigBox.value = saved !== null ? saved : getDefaultSignature();
+    sigBox.value = await window.syncPersonalSignature();
 
     const savedEnabled = localStorage.getItem(`${getSignatureStorageKey()}_enabled`);
     if (includeToggle) {
@@ -131,21 +178,165 @@ document.addEventListener('DOMContentLoaded', () => {
     updateSignaturePreview();
   }
 
+  // Personal Signature Settings Modal Controls
+  const openSigSettingsBtn = document.getElementById('open-sig-settings-btn');
+  const userSigModal = document.getElementById('user-sig-modal');
+  const personalSigEditor = document.getElementById('personal-sig-editor');
+  const personalSigPreview = document.getElementById('personal-sig-modal-preview');
+
+  openSigSettingsBtn?.addEventListener('click', async () => {
+    const currentSig = await window.syncPersonalSignature();
+    if (personalSigEditor) personalSigEditor.value = currentSig;
+    if (personalSigPreview) {
+      personalSigPreview.innerHTML = formatSignatureHtml(currentSig) || '<span style="color:var(--text-muted);font-style:italic;">(Empty signature)</span>';
+    }
+    userSigModal?.classList.remove('hidden');
+  });
+
+  personalSigEditor?.addEventListener('input', () => {
+    if (personalSigPreview) {
+      personalSigPreview.innerHTML = formatSignatureHtml(personalSigEditor.value) || '<span style="color:var(--text-muted);font-style:italic;">(Empty signature)</span>';
+    }
+  });
+
+  document.getElementById('close-user-sig-btn')?.addEventListener('click', () => userSigModal?.classList.add('hidden'));
+  document.getElementById('cancel-user-sig-btn')?.addEventListener('click', () => userSigModal?.classList.add('hidden'));
+
+  document.getElementById('user-sig-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const val = (personalSigEditor?.value || '').trim();
+    await window.savePersonalSignature(val);
+    userSigModal?.classList.add('hidden');
+    window.showToast?.('Personal email signature saved!');
+  });
+
   const sigTextarea = document.getElementById('compose-signature');
   const sigCheckbox = document.getElementById('compose-include-sig');
   if (sigTextarea) sigTextarea.addEventListener('input', updateSignaturePreview);
   if (sigCheckbox) sigCheckbox.addEventListener('change', updateSignaturePreview);
 
+  /**
+   * DRAFTS SYNC & MANAGEMENT
+   */
+  window.syncDrafts = async function () {
+    const userEmail = (window.AppState?.currentUser?.email_address || '').toLowerCase();
+    if (!userEmail) return;
+
+    const localKey = `redone_drafts_${userEmail}`;
+    let draftsList = [];
+    try {
+      draftsList = JSON.parse(localStorage.getItem(localKey) || '[]');
+    } catch (e) {
+      draftsList = [];
+    }
+
+    if (window.AppState?.supabase) {
+      const { data, error } = await window.AppState.supabase
+        .from('mail_drafts')
+        .select('*')
+        .ilike('owner_email', userEmail)
+        .order('updated_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        draftsList = data;
+        localStorage.setItem(localKey, JSON.stringify(data));
+      }
+    }
+
+    window.AppState.drafts = draftsList;
+    if (typeof window.renderMessageList === 'function') {
+      window.renderMessageList();
+    }
+  };
+
+  async function removeDraftById(draftId) {
+    if (!draftId) return;
+    const userEmail = (window.AppState?.currentUser?.email_address || '').toLowerCase();
+    const localKey = `redone_drafts_${userEmail}`;
+
+    window.AppState.drafts = (window.AppState.drafts || []).filter((d) => String(d.id) !== String(draftId));
+    localStorage.setItem(localKey, JSON.stringify(window.AppState.drafts));
+
+    if (window.AppState?.supabase && !String(draftId).startsWith('local_')) {
+      await window.AppState.supabase.from('mail_drafts').delete().eq('id', draftId);
+    }
+    if (typeof window.renderMessageList === 'function') window.renderMessageList();
+  }
+
+  window.openDraftInCompose = function (draft) {
+    openComposeModal({
+      draftId: draft.id,
+      from: draft.sender_email,
+      to: draft.recipient_email,
+      subject: draft.subject,
+      body: draft.body_text
+    });
+  };
+
+  saveDraftBtn?.addEventListener('click', async () => {
+    const user = window.AppState?.currentUser;
+    if (!user) return;
+
+    const existingId = document.getElementById('compose-draft-id')?.value || '';
+    const senderEmail = document.getElementById('compose-from')?.value || user.email_address;
+    const recipientEmail = (document.getElementById('compose-to')?.value || '').trim();
+    const subject = (document.getElementById('compose-subject')?.value || '').trim();
+    const bodyText = document.getElementById('compose-body')?.value || '';
+
+    saveDraftBtn.disabled = true;
+    saveDraftBtn.textContent = 'Saving...';
+
+    try {
+      const payload = {
+        owner_email: user.email_address.toLowerCase(),
+        sender_email: senderEmail,
+        recipient_email: recipientEmail,
+        subject: subject,
+        body_text: bodyText,
+        updated_at: new Date().toISOString()
+      };
+
+      if (window.AppState?.supabase) {
+        if (existingId && !String(existingId).startsWith('local_')) {
+          await window.AppState.supabase.from('mail_drafts').update(payload).eq('id', existingId);
+        } else {
+          await window.AppState.supabase.from('mail_drafts').insert([payload]);
+        }
+      } else {
+        const localKey = `redone_drafts_${user.email_address.toLowerCase()}`;
+        const existing = JSON.parse(localStorage.getItem(localKey) || '[]');
+        const next = existing.filter((d) => String(d.id) !== String(existingId));
+        next.unshift({ id: existingId || `local_${Date.now()}`, ...payload });
+        localStorage.setItem(localKey, JSON.stringify(next));
+      }
+
+      await window.syncDrafts();
+      window.showToast?.('Draft saved');
+      closeComposeModal();
+    } catch (err) {
+      window.showToast?.('Failed to save draft');
+    } finally {
+      saveDraftBtn.disabled = false;
+      saveDraftBtn.textContent = 'Save Draft';
+    }
+  });
+
   async function openComposeModal(prefill = {}) {
     populateSenderDropdown();
     await window.syncGlobalFooter();
-    loadSignatureControls();
+    await loadSignatureControls();
 
+    const draftIdEl = document.getElementById('compose-draft-id');
+    const titleEl = document.getElementById('compose-modal-title');
+    const fromEl = document.getElementById('compose-from');
     const toEl = document.getElementById('compose-to');
     const subjEl = document.getElementById('compose-subject');
     const bodyEl = document.getElementById('compose-body');
     const feedbackEl = document.getElementById('compose-feedback');
 
+    if (draftIdEl) draftIdEl.value = prefill.draftId || '';
+    if (titleEl) titleEl.textContent = prefill.draftId ? 'Edit Draft' : 'New Message';
+    if (prefill.from && fromEl) fromEl.value = prefill.from;
     if (toEl) toEl.value = prefill.to || '';
     if (subjEl) subjEl.value = prefill.subject || '';
     if (bodyEl) bodyEl.value = prefill.body || '';
@@ -195,6 +386,7 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
 
       const currentUser = window.AppState?.currentUser;
+      const draftId = document.getElementById('compose-draft-id')?.value || '';
       const fromSelect = document.getElementById('compose-from');
       const fromEmail = fromSelect?.value || '';
       const fromName = fromSelect?.options[fromSelect.selectedIndex]?.dataset?.name || '';
@@ -204,7 +396,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const rawSig = (document.getElementById('compose-signature')?.value || '').trim();
       const includeSig = document.getElementById('compose-include-sig')?.checked;
 
-      localStorage.setItem(getSignatureStorageKey(), rawSig);
+      await window.savePersonalSignature(rawSig);
       localStorage.setItem(`${getSignatureStorageKey()}_enabled`, String(Boolean(includeSig)));
 
       let htmlBody = rawBody.replace(/\n/g, '<br>');
@@ -243,7 +435,10 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error(result.message || 'Failed to dispatch email via Resend');
         }
 
-        // Track every outbound email in the audit log (especially when Admin/HR sends on behalf of any account)
+        if (draftId) {
+          await removeDraftById(draftId);
+        }
+
         const loggedInEmail = currentUser?.email_address || fromEmail;
         const loggedInRole = currentUser?.role || 'employee';
         const isOnBehalf = loggedInEmail.toLowerCase() !== fromEmail.toLowerCase();
@@ -278,4 +473,211 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  /**
+   * ==========================================================================
+   * LIVE USER-TO-USER TEAM CHAT (SILENT 0.8s SYNC, NO NOTIFICATIONS)
+   * ==========================================================================
+   */
+  let lastChatSnapshot = '';
+
+  window.syncTeamChats = async function (silent = true) {
+    const user = window.AppState?.currentUser;
+    if (!user || !window.AppState?.supabase) return;
+
+    const myEmail = user.email_address.toLowerCase();
+    const { data, error } = await window.AppState.supabase
+      .from('team_chats')
+      .select('*')
+      .or(`sender_email.ilike.${myEmail},recipient_email.ilike.${myEmail}`)
+      .order('created_at', { ascending: true })
+      .limit(300);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (Array.isArray(data)) {
+      window.AppState.chats = data;
+
+      const unreadCount = data.filter(
+        (c) => (c.recipient_email || '').toLowerCase() === myEmail && c.is_read === false
+      ).length;
+
+      const unreadBadge = document.getElementById('count-chat-unread');
+      if (unreadBadge) unreadBadge.textContent = unreadCount;
+
+      const snapshot = JSON.stringify(data.map((c) => `${c.id}:${c.is_read}`));
+      if (snapshot !== lastChatSnapshot || !silent) {
+        lastChatSnapshot = snapshot;
+        window.renderChatRoster();
+        window.renderActiveChatThread();
+      }
+    }
+  };
+
+  window.renderChatRoster = function () {
+    const rosterEl = document.getElementById('chat-roster-list');
+    const user = window.AppState?.currentUser;
+    if (!rosterEl || !user) return;
+
+    const myEmail = user.email_address.toLowerCase();
+    const query = (document.getElementById('chat-user-search')?.value || '').trim().toLowerCase();
+    const teammates = (window.AppState?.employees || []).filter(
+      (emp) => emp.is_active !== false && (emp.email_address || '').toLowerCase() !== myEmail
+    );
+
+    const filtered = query
+      ? teammates.filter(
+          (emp) =>
+            (emp.employee_name || '').toLowerCase().includes(query) ||
+            (emp.email_address || '').toLowerCase().includes(query) ||
+            (emp.department || '').toLowerCase().includes(query)
+        )
+      : teammates;
+
+    if (filtered.length === 0) {
+      rosterEl.innerHTML = `<div class="empty-state">No active teammates found.</div>`;
+      return;
+    }
+
+    const activePartnerEmail = (window.AppState?.activeChatPartner?.email_address || '').toLowerCase();
+
+    rosterEl.innerHTML = filtered
+      .map((emp) => {
+        const empEmail = (emp.email_address || '').toLowerCase();
+        const isSelected = empEmail === activePartnerEmail;
+        const unreadFromPartner = (window.AppState?.chats || []).filter(
+          (c) =>
+            (c.sender_email || '').toLowerCase() === empEmail &&
+            (c.recipient_email || '').toLowerCase() === myEmail &&
+            c.is_read === false
+        ).length;
+
+        return `
+          <div class="chat-user-item ${isSelected ? 'active' : ''}" data-chat-email="${safeHtml(emp.email_address)}">
+            <div style="min-width:0;">
+              <div style="font-size:13.5px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeHtml(emp.employee_name)}</div>
+              <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeHtml(emp.department || 'Team')} · ${safeHtml(emp.role)}</div>
+            </div>
+            ${unreadFromPartner > 0 ? `<span class="counter-badge" style="background:var(--accent);color:#06070b;">${unreadFromPartner}</span>` : ''}
+          </div>
+        `;
+      })
+      .join('');
+
+    rosterEl.querySelectorAll('.chat-user-item').forEach((item) => {
+      item.addEventListener('click', async () => {
+        const targetEmail = (item.dataset.chatEmail || '').toLowerCase();
+        const partner = (window.AppState?.employees || []).find(
+          (e) => (e.email_address || '').toLowerCase() === targetEmail
+        );
+        if (!partner) return;
+
+        window.AppState.activeChatPartner = partner;
+        document.getElementById('chat-active-partner-name').textContent = partner.employee_name;
+        document.getElementById('chat-active-partner-email').textContent = `${partner.email_address} · ${partner.department || 'Team'}`;
+        document.getElementById('chat-message-input').disabled = false;
+        document.getElementById('chat-send-btn').disabled = false;
+        document.getElementById('chat-message-input').focus();
+
+        window.renderChatRoster();
+        window.renderActiveChatThread();
+
+        // Mark incoming messages from this teammate as read silently
+        if (window.AppState?.supabase) {
+          await window.AppState.supabase
+            .from('team_chats')
+            .update({ is_read: true })
+            .ilike('sender_email', partner.email_address)
+            .ilike('recipient_email', myEmail)
+            .eq('is_read', false);
+        }
+      });
+    });
+  };
+
+  window.renderActiveChatThread = function () {
+    const feedEl = document.getElementById('chat-messages-feed');
+    const user = window.AppState?.currentUser;
+    const partner = window.AppState?.activeChatPartner;
+    if (!feedEl || !user || !partner) return;
+
+    const myEmail = user.email_address.toLowerCase();
+    const partnerEmail = partner.email_address.toLowerCase();
+
+    const conversation = (window.AppState?.chats || []).filter((c) => {
+      const s = (c.sender_email || '').toLowerCase();
+      const r = (c.recipient_email || '').toLowerCase();
+      return (s === myEmail && r === partnerEmail) || (s === partnerEmail && r === myEmail);
+    });
+
+    if (conversation.length === 0) {
+      feedEl.innerHTML = `<div class="empty-state">No messages yet with ${safeHtml(partner.employee_name)}. Say hello!</div>`;
+      return;
+    }
+
+    const wasNearBottom = feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 90;
+
+    feedEl.innerHTML = conversation
+      .map((msg) => {
+        const isMine = (msg.sender_email || '').toLowerCase() === myEmail;
+        const timeStr = msg.created_at
+          ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          : '';
+        return `
+          <div class="chat-bubble-row ${isMine ? 'mine' : 'theirs'}">
+            <div class="chat-bubble">${safeHtml(msg.message_text)}</div>
+            <div class="chat-bubble-meta">${escapeTime(timeStr)}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    if (wasNearBottom) {
+      feedEl.scrollTop = feedEl.scrollHeight;
+    }
+  };
+
+  function escapeTime(str) {
+    return safeHtml(str);
+  }
+
+  document.getElementById('chat-user-search')?.addEventListener('input', window.renderChatRoster);
+
+  document.getElementById('chat-send-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const user = window.AppState?.currentUser;
+    const partner = window.AppState?.activeChatPartner;
+    const inputEl = document.getElementById('chat-message-input');
+    const text = (inputEl?.value || '').trim();
+
+    if (!user || !partner || !text || !window.AppState?.supabase) return;
+
+    inputEl.value = '';
+    const optimisticMsg = {
+      id: `temp_${Date.now()}`,
+      sender_email: user.email_address,
+      sender_name: user.employee_name,
+      recipient_email: partner.email_address,
+      message_text: text,
+      is_read: false,
+      created_at: new Date().toISOString()
+    };
+
+    window.AppState.chats.push(optimisticMsg);
+    window.renderActiveChatThread();
+    const feedEl = document.getElementById('chat-messages-feed');
+    if (feedEl) feedEl.scrollTop = feedEl.scrollHeight;
+
+    await window.AppState.supabase.from('team_chats').insert([
+      {
+        sender_email: user.email_address,
+        sender_name: user.employee_name,
+        recipient_email: partner.email_address,
+        message_text: text,
+        is_read: false
+      }
+    ]);
+  });
 });
