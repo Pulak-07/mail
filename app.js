@@ -2,11 +2,65 @@
  * ============================================================================
  * REDONE MAIL CORE FRONTEND CONTROLLER (app.js)
  * - Fetches environment secrets via /api/config with built-in fallbacks
- * - Initializes Supabase Client & Realtime Sync
+ * - Persists user login session for 1 month (30 days) across page refreshes
  * - Enforces mandatory first-login password change for HR-assigned accounts
  * - Provides global Audit Logging helper (`window.recordAuditLog`)
  * ============================================================================
  */
+
+const SESSION_STORAGE_KEY = 'redone_persistent_session_v1';
+const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 1 Month (30 Days)
+
+function savePersistentSession(user) {
+  if (!user) return;
+  const payload = {
+    user,
+    expiresAt: Date.now() + SESSION_MAX_AGE_MS
+  };
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+    sessionStorage.setItem('teammail_user', JSON.stringify(user));
+  } catch (e) {
+    console.warn('Session persistence warning:', e);
+  }
+}
+
+function loadPersistentSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.user && parsed.expiresAt) {
+        if (Date.now() < Number(parsed.expiresAt)) {
+          return parsed.user;
+        } else {
+          // Expired after 1 month -> clear session
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+          sessionStorage.removeItem('teammail_user');
+          return null;
+        }
+      }
+    }
+    // Migrate legacy sessionStorage if present
+    const legacyRaw = sessionStorage.getItem('teammail_user');
+    if (legacyRaw) {
+      const legacyUser = JSON.parse(legacyRaw);
+      if (legacyUser) {
+        savePersistentSession(legacyUser);
+        return legacyUser;
+      }
+    }
+  } catch (e) {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    sessionStorage.removeItem('teammail_user');
+  }
+  return null;
+}
+
+function clearPersistentSession() {
+  localStorage.removeItem(SESSION_STORAGE_KEY);
+  sessionStorage.removeItem('teammail_user');
+}
 
 window.AppState = {
   branding: {
@@ -256,7 +310,6 @@ async function loadVercelEnvironment() {
 
 /**
  * Step 2: Handle Employee & Admin Login via Email & Password
- * - Checks `must_change_password` flag for newly assigned or HR-reset accounts
  */
 async function handleLogin(e) {
   e.preventDefault();
@@ -302,7 +355,6 @@ async function handleLogin(e) {
       throw new Error('Your account has been terminated by HR.');
     }
 
-    // Check if HR assigned a default password or triggered a reset
     if (user.must_change_password === true) {
       window.AppState.pendingPasswordUser = { ...user, oldPassword: password };
       const emailSpan = document.getElementById('force-pw-email');
@@ -315,7 +367,7 @@ async function handleLogin(e) {
 
     delete user.password;
     window.AppState.currentUser = user;
-    sessionStorage.setItem('teammail_user', JSON.stringify(user));
+    savePersistentSession(user);
     await enterWorkspace();
   } catch (err) {
     if (errBox) {
@@ -397,7 +449,7 @@ async function handleForcePasswordSubmit(e) {
 
     window.AppState.pendingPasswordUser = null;
     window.AppState.currentUser = finalizedUser;
-    sessionStorage.setItem('teammail_user', JSON.stringify(finalizedUser));
+    savePersistentSession(finalizedUser);
 
     await window.recordAuditLog({
       event_type: 'PASSWORD_CHANGED',
@@ -441,7 +493,7 @@ async function enterWorkspace() {
   if (emailEl) emailEl.textContent = user.email_address || '';
   if (roleEl) roleEl.textContent = user.role || '';
 
-  // Refresh latest role & status from Supabase in case sessionStorage was stale
+  // Refresh latest role & status from Supabase while keeping existing 30-day expiry window
   if (window.AppState.supabase && user.id) {
     try {
       const { data: freshUser } = await window.AppState.supabase
@@ -449,10 +501,23 @@ async function enterWorkspace() {
         .select('id, employee_name, email_address, role, department, is_active')
         .eq('id', user.id)
         .maybeSingle();
+
       if (freshUser) {
+        if (freshUser.is_active === false) {
+          clearPersistentSession();
+          window.AppState.currentUser = null;
+          document.getElementById('workspace-view')?.classList.add('hidden');
+          document.getElementById('login-view')?.classList.remove('hidden');
+          window.showToast('Your account has been terminated by HR.');
+          return;
+        }
         Object.assign(user, freshUser);
         window.AppState.currentUser = user;
-        sessionStorage.setItem('teammail_user', JSON.stringify(user));
+        try {
+          const existingRaw = localStorage.getItem(SESSION_STORAGE_KEY);
+          const existingExpiry = existingRaw ? JSON.parse(existingRaw).expiresAt : Date.now() + SESSION_MAX_AGE_MS;
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ user, expiresAt: existingExpiry }));
+        } catch (e) {}
         if (nameEl) nameEl.textContent = user.employee_name || '';
         if (roleEl) roleEl.textContent = user.role || '';
       }
@@ -484,8 +549,6 @@ async function enterWorkspace() {
 
 /**
  * Silent 0.8s Background Sync Loop for Live Chat & Mailbox
- * - Runs every 800ms silently with zero toast/message popups
- * - Automatically pauses when offline or after transient network errors, and resumes when online
  */
 function startSilentFastSync() {
   if (window.AppState.fastSyncTimer) {
@@ -529,12 +592,10 @@ function startSilentFastSync() {
 
     window.AppState.fastSyncInFlight = true;
     try {
-      // Silent 0.8s sync for live user-to-user chat
       if (typeof window.syncTeamChats === 'function') {
         await window.syncTeamChats(true);
       }
 
-      // Every 4th tick (~3.2s), silently refresh inbound/outbound emails in background
       tickCounter = (tickCounter + 1) % 4;
       if (tickCounter === 0) {
         await window.syncMessages(true);
@@ -543,7 +604,6 @@ function startSilentFastSync() {
       updateNetIndicator(true);
       scheduleNext(800);
     } catch (err) {
-      // Pause briefly on network failure, then auto-resume
       updateNetIndicator(false);
       scheduleNext(3500);
     } finally {
@@ -605,7 +665,7 @@ function startLiveRealtimeStream() {
 }
 
 /**
- * Fetch Messages from Supabase AND Apps Script (merged & deduplicated so All Team Mail never misses messages)
+ * Fetch Messages from Supabase AND Apps Script (merged & deduplicated)
  */
 window.syncMessages = async function (silent = false) {
   try {
@@ -616,7 +676,6 @@ window.syncMessages = async function (silent = false) {
       const { data, error } = await window.AppState.supabase
         .from('messages')
         .select('*')
-        .order('created_at', { ascending: false })
         .limit(300);
 
       if (!error && Array.isArray(data)) {
@@ -626,7 +685,7 @@ window.syncMessages = async function (silent = false) {
       }
     }
 
-    if (window.AppState.config.appsScriptUrl && (!silent || supabaseMsgs.length === 0)) {
+    if (window.AppState.config.appsScriptUrl) {
       try {
         const url = `${window.AppState.config.appsScriptUrl}?action=getMessages`;
         const res = await fetch(url);
@@ -639,7 +698,6 @@ window.syncMessages = async function (silent = false) {
       }
     }
 
-    // Merge Supabase and Apps Script messages without duplicates
     const mergedMap = new Map();
     [...supabaseMsgs, ...scriptMsgs].forEach((m) => {
       if (!m) return;
@@ -856,14 +914,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadVercelEnvironment();
   syncAppsScriptBranding();
 
-  const savedUser = sessionStorage.getItem('teammail_user');
+  // Restore 1-month persistent session on page refresh
+  const savedUser = loadPersistentSession();
   if (savedUser) {
-    try {
-      window.AppState.currentUser = JSON.parse(savedUser);
-      await enterWorkspace();
-    } catch (e) {
-      sessionStorage.removeItem('teammail_user');
-    }
+    window.AppState.currentUser = savedUser;
+    await enterWorkspace();
   }
 
   const loginForm = document.getElementById('login-form');
@@ -883,7 +938,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
-      sessionStorage.removeItem('teammail_user');
+      clearPersistentSession();
       window.AppState.currentUser = null;
       if (window.AppState.pollInterval) {
         clearInterval(window.AppState.pollInterval);
