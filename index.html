@@ -1147,6 +1147,108 @@
       border-color: rgba(245, 158, 11, 0.35);
     }
 
+    /* TEAM LIVE CHAT VIEW */
+    .chat-workspace-pane {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      height: 100vh;
+      grid-column: 2 / 4;
+      background: rgba(10, 12, 20, 0.55);
+    }
+
+    .chat-roster-col {
+      border-right: 1px solid var(--border-hairline);
+      background: rgba(13, 15, 24, 0.72);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .chat-user-item {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: background 0.15s;
+    }
+
+    .chat-user-item:hover { background: var(--bg-hover); }
+    .chat-user-item.active {
+      background: var(--bg-active);
+      border-left: 3px solid var(--accent);
+    }
+
+    .chat-thread-col {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: rgba(8, 10, 16, 0.45);
+    }
+
+    .chat-messages-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-bubble-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 72%;
+    }
+
+    .chat-bubble-row.mine {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .chat-bubble-row.theirs {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .chat-bubble {
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .chat-bubble-row.mine .chat-bubble {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-indigo) 100%);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .chat-bubble-row.theirs .chat-bubble {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      border-bottom-left-radius: 4px;
+    }
+
+    .chat-bubble-meta {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      font-family: var(--font-mono);
+    }
+
+    .chat-input-bar {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border-hairline);
+      background: rgba(13, 15, 24, 0.85);
+      display: flex;
+      gap: 10px;
+    }
+
     .toast-container {
       position: fixed;
       bottom: 20px;
@@ -1156,90 +1258,12 @@
       flex-direction: column;
       gap: 8px;
     }
-
-    .corner-theme-btn {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 95;
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: var(--bg-card);
-      border: 1px solid var(--border-glass);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 17px;
-      cursor: pointer;
-      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-    }
-
-    .corner-theme-btn:hover {
-      transform: translateY(-1px) scale(1.05);
-      border-color: var(--accent);
-      box-shadow: 0 8px 24px var(--accent-glow);
-    }
-
-    .toast {
-      background: rgba(15, 18, 29, 0.96);
-      border: 1px solid var(--border-accent);
-      color: #ffffff;
-      padding: 11px 16px;
-      border-radius: var(--radius-sm);
-      font-size: 13px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
-      animation: slideUp 0.2s ease;
-    }
-
-    @keyframes slideUp {
-      from { transform: translateY(12px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-
-    .sidebar-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.68);
-      z-index: 15;
-    }
-
-    @media (max-width: 1024px) {
-      .workspace { grid-template-columns: 236px 320px 1fr; }
-      .hr-form-grid { grid-template-columns: 1fr 1fr; }
-    }
-
-    @media (max-width: 820px) {
-      .workspace { grid-template-columns: 1fr; }
-      .sidebar {
-        position: fixed;
-        top: 0;
-        bottom: 0;
-        left: 0;
-        width: 274px;
-        transform: translateX(-100%);
-        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      .sidebar.open { transform: translateX(0); }
-      .sidebar-backdrop.open { display: block; }
-      .mobile-menu-btn { display: inline-flex; }
-
-      .message-reader-column {
-        position: fixed;
-        inset: 0;
-        z-index: 30;
-        background: var(--bg-base);
-        transform: translateX(100%);
-        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      }
+/* ... existing code ... -->
       .message-reader-column.mobile-open { transform: translateX(0); }
       .reader-article { margin: 0; border-radius: 0; border: none; }
       .reader-mobile-back { display: inline-flex; }
       .hr-form-grid { grid-template-columns: 1fr; }
+      .chat-workspace-pane { grid-column: 1 / -1; grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -1383,9 +1407,19 @@
           <span>Sent</span>
           <span id="count-sent" class="counter-badge">0</span>
         </button>
+        <button class="nav-link" data-folder="drafts">
+          <span>Drafts</span>
+          <span id="count-drafts" class="counter-badge">0</span>
+        </button>
         <button id="nav-all-team-mail" class="nav-link hidden" data-folder="all">
           <span>All Team Mail</span>
           <span id="count-all" class="counter-badge">0</span>
+        </button>
+
+        <div class="nav-label">COLLABORATION</div>
+        <button id="nav-team-chat" class="nav-link" data-folder="chat">
+          <span>Team Live Chat</span>
+          <span id="count-chat-unread" class="counter-badge">0</span>
         </button>
 
         <div class="nav-label">GOVERNANCE &amp; HR</div>
@@ -1399,9 +1433,13 @@
         <div class="user-profile-box">
           <div id="current-user-name" class="user-name">User</div>
           <div id="current-user-email" class="user-email">user@domain.com</div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
             <span id="current-user-role" class="user-role-tag">Employee</span>
             <button id="copy-my-email-btn" class="copy-email-btn" title="Copy email ID">Copy ID</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <button type="button" id="open-change-pw-btn" class="copy-email-btn" style="text-align:center;padding:5px 6px;">Change PW</button>
+            <button type="button" id="open-sig-settings-btn" class="copy-email-btn" style="text-align:center;padding:5px 6px;">Signature</button>
           </div>
         </div>
         <button id="logout-btn" class="btn btn-outline btn-sm btn-block">Sign Out</button>
@@ -1409,7 +1447,7 @@
     </aside>
 
     <!-- MESSAGE LIST -->
-    <section class="message-list-column">
+    <section id="mail-list-pane" class="message-list-column">
       <header class="column-header">
         <div class="column-header-left">
           <button id="mobile-menu-btn" class="btn-icon mobile-menu-btn" aria-label="Menu">☰</button>
@@ -1459,19 +1497,61 @@
         <div id="reader-body" class="reader-body"></div>
       </article>
     </section>
+
+    <!-- LIVE USER-TO-USER TEAM CHAT PANE (0.8s SILENT SYNC) -->
+    <section id="team-chat-pane" class="chat-workspace-pane hidden">
+      <div class="chat-roster-col">
+        <header class="column-header">
+          <div class="column-header-left">
+            <button id="chat-mobile-menu-btn" class="btn-icon mobile-menu-btn" aria-label="Menu">☰</button>
+            <h2>Team Chat</h2>
+          </div>
+          <span id="chat-net-badge" class="live-status-pill" title="0.8s auto-sync active">
+            <span class="pulse-dot"></span>
+            <span id="chat-net-text">0.8s</span>
+          </span>
+        </header>
+        <div class="search-container">
+          <input type="search" id="chat-user-search" class="input-field" placeholder="Search teammate..." />
+        </div>
+        <div id="chat-roster-list" class="message-list">
+          <div class="empty-state">Loading team members...</div>
+        </div>
+      </div>
+
+      <div class="chat-thread-col">
+        <header class="column-header">
+          <div>
+            <h2 id="chat-active-partner-name">Select a teammate</h2>
+            <div id="chat-active-partner-email" style="font-size:11.5px;color:var(--text-muted);font-family:var(--font-mono);">Direct internal messaging</div>
+          </div>
+        </header>
+
+        <div id="chat-messages-feed" class="chat-messages-feed">
+          <div class="empty-state">Choose a colleague on the left to start an instant live chat.</div>
+        </div>
+
+        <form id="chat-send-form" class="chat-input-bar">
+          <input type="text" id="chat-message-input" class="input-field" placeholder="Type an instant message..." autocomplete="off" disabled />
+          <button type="submit" id="chat-send-btn" class="btn btn-primary" disabled>Send</button>
+        </form>
+      </div>
+    </section>
   </main>
 
-  <!-- 3. COMPOSE MODAL -->
+  <!-- 3. COMPOSE MODAL (WITH DRAFT SUPPORT) -->
   <div id="compose-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <header class="modal-header">
         <div>
-          <h3>New Message</h3>
+          <h3 id="compose-modal-title">New Message</h3>
           <p class="modal-subtitle">Every sent message is recorded in the organization audit log</p>
         </div>
         <button id="close-compose-btn" class="btn-icon">&times;</button>
       </header>
       <form id="compose-form" class="modal-body">
+        <input type="hidden" id="compose-draft-id" value="" />
+
         <div class="form-group">
           <label for="compose-from">From (Verified Sender)</label>
           <select id="compose-from" class="input-field" required></select>
@@ -1509,9 +1589,71 @@
 
         <div id="compose-feedback" class="alert-box hidden"></div>
 
+        <footer class="modal-footer" style="justify-content:space-between;">
+          <button type="button" id="save-draft-btn" class="btn btn-secondary">Save Draft</button>
+          <div style="display:flex;gap:10px;">
+            <button type="button" id="cancel-compose-btn" class="btn btn-ghost">Cancel</button>
+            <button type="submit" id="send-mail-submit-btn" class="btn btn-primary">Send Message</button>
+          </div>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3B. SELF-SERVICE PASSWORD CHANGE MODAL -->
+  <div id="user-change-pw-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <header class="modal-header">
+        <div>
+          <h3>Change Account Password</h3>
+          <p class="modal-subtitle">Update your personal workspace login password</p>
+        </div>
+        <button type="button" id="close-user-change-pw-btn" class="btn-icon">&times;</button>
+      </header>
+      <form id="user-change-pw-form" class="modal-body">
+        <div class="form-group">
+          <label for="user-current-pw">Current Password</label>
+          <input type="password" id="user-current-pw" class="input-field" placeholder="Enter current password" required autocomplete="current-password" />
+        </div>
+        <div class="form-group">
+          <label for="user-new-pw">New Password (min 6 characters)</label>
+          <input type="password" id="user-new-pw" class="input-field" placeholder="Enter new password" minlength="6" required autocomplete="new-password" />
+        </div>
+        <div class="form-group">
+          <label for="user-confirm-new-pw">Confirm New Password</label>
+          <input type="password" id="user-confirm-new-pw" class="input-field" placeholder="Re-enter new password" minlength="6" required autocomplete="new-password" />
+        </div>
+        <div id="user-change-pw-feedback" class="alert-box hidden"></div>
         <footer class="modal-footer">
-          <button type="button" id="cancel-compose-btn" class="btn btn-ghost">Cancel</button>
-          <button type="submit" id="send-mail-submit-btn" class="btn btn-primary">Send Message</button>
+          <button type="button" id="cancel-user-change-pw-btn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" id="submit-user-change-pw-btn" class="btn btn-primary">Update Password</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3C. PERSONAL SIGNATURE SETTINGS MODAL -->
+  <div id="user-sig-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <header class="modal-header">
+        <div>
+          <h3>Personal Email Signature</h3>
+          <p class="modal-subtitle">Customize your personal signature footer (supports HTML or plain text)</p>
+        </div>
+        <button type="button" id="close-user-sig-btn" class="btn-icon">&times;</button>
+      </header>
+      <form id="user-sig-form" class="modal-body">
+        <div class="form-group">
+          <label for="personal-sig-editor">Your Personal Signature</label>
+          <textarea id="personal-sig-editor" class="input-field" rows="4" style="font-family:var(--font-mono);font-size:12px;" placeholder="e.g. Alex Rivera&#10;Senior Engineer · REDONE"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Live Preview</label>
+          <div id="personal-sig-modal-preview" style="padding:10px 12px;border-radius:8px;border:1px dashed var(--border-hairline);background:rgba(0,0,0,0.18);font-size:13px;line-height:1.5;"></div>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" id="cancel-user-sig-btn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" id="save-personal-sig-btn" class="btn btn-primary">Save Signature</button>
         </footer>
       </form>
     </div>
@@ -1736,6 +1878,7 @@
         const sidebar = document.getElementById('app-sidebar');
         const backdrop = document.getElementById('sidebar-backdrop');
         const menuBtn = document.getElementById('mobile-menu-btn');
+        const chatMenuBtn = document.getElementById('chat-mobile-menu-btn');
         const readerCol = document.getElementById('message-reader-column');
         const readerBackBtn = document.getElementById('reader-back-btn');
         const msgList = document.getElementById('message-list-container');
@@ -1746,6 +1889,11 @@
         }
 
         menuBtn?.addEventListener('click', () => {
+          sidebar?.classList.toggle('open');
+          backdrop?.classList.toggle('open');
+        });
+
+        chatMenuBtn?.addEventListener('click', () => {
           sidebar?.classList.toggle('open');
           backdrop?.classList.toggle('open');
         });
