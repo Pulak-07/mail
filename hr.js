@@ -138,27 +138,37 @@
 
   window.syncEmployees = async function () {
     try {
+      let loaded = false;
+
       if (window.AppState?.supabase) {
         const { data, error } = await window.AppState.supabase
           .from('mail_accounts')
-          .select('id, employee_name, email_address, role, department, is_active, must_change_password, created_at')
-          .order('created_at', { ascending: true });
+          .select('*');
 
         if (!error && Array.isArray(data)) {
-          window.AppState.employees = data;
-          renderEmployeeTable();
-          return;
+          window.AppState.employees = data.sort(
+            (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+          );
+          loaded = true;
+        } else if (error) {
+          console.warn('Supabase mail_accounts query warning:', error.message);
         }
       }
 
-      const scriptUrl = window.AppState?.config?.appsScriptUrl;
-      if (scriptUrl) {
-        const res = await fetch(`${scriptUrl}?action=getEmployees`);
-        const json = await res.json();
-        if (json.status === 'success' && Array.isArray(json.data)) {
-          window.AppState.employees = json.data;
-          renderEmployeeTable();
+      if (!loaded || window.AppState.employees.length === 0) {
+        const scriptUrl = window.AppState?.config?.appsScriptUrl;
+        if (scriptUrl) {
+          const res = await fetch(`${scriptUrl}?action=getEmployees`);
+          const json = await res.json();
+          if (json.status === 'success' && Array.isArray(json.data)) {
+            window.AppState.employees = json.data;
+          }
         }
+      }
+
+      renderEmployeeTable();
+      if (typeof window.renderChatRoster === 'function') {
+        window.renderChatRoster();
       }
     } catch (err) {
       console.error('HR employee sync error:', err);
