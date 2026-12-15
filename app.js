@@ -58,49 +58,45 @@ window.showToast = function (message) {
 };
 
 /**
- * Global Audit Log Recorder (tracks mail assignments, password changes, & sent emails)
+ * Fetch Messages directly from Supabase AND merge Apps Script fallback so All Team Mail never misses messages
  */
-window.recordAuditLog = async function ({
-  event_type,
-  actor_email,
-  actor_role,
-  target_email = '',
-  sender_used = '',
-  recipient_email = '',
-  subject = '',
-  details = ''
-}) {
-  const currentUser = window.AppState.currentUser || {};
-  const entry = {
-    event_type: event_type || 'SYSTEM_EVENT',
-    actor_email: actor_email || currentUser.email_address || 'system',
-    actor_role: actor_role || currentUser.role || 'system',
-    target_email: target_email || '',
-    sender_used: sender_used || '',
-    recipient_email: recipient_email || '',
-    subject: subject || '',
-    details: details || '',
-    created_at: new Date().toISOString()
-  };
-
+window.syncMessages = async function (silent = false) {
   try {
-    if (window.AppState.supabase) {
-      const { error } = await window.AppState.supabase
-        .from('mail_audit_logs')
-        .insert([entry]);
+    let supabaseMsgs = [];
+    let scriptMsgs = [];
 
-      if (error) {
-        console.warn('Supabase audit log insert failed (check schema_update.sql):', error.message);
+    if (window.AppState.supabase) {
+      const { data, error } = await window.AppState.supabase
+        .from('messages')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(300);
+
+      if (!error && Array.isArray(data)) {
+        supabaseMsgs = data;
       }
     }
 
-    // Also keep local session cache updated immediately
-    window.AppState.auditLogs = [entry, ...(window.AppState.auditLogs || [])];
-    if (typeof window.renderAuditLogsTable === 'function') {
-      window.renderAuditLogsTable();
+    // If Supabase returned empty or on non-silent sync, also check Apps Script storage
+    if (supabaseMsgs.length === 0 && window.AppState.config.appsScriptUrl) {
+      const url = `${window.AppState.config.appsScriptUrl}?action=getMessages`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.status === 'success' && Array.isArray(json.data)) {
+        scriptMsgs = json.data;
+      }
+    }
+
+    const combined = supabaseMsgs.length > 0 ? supabaseMsgs : scriptMsgs;
+    const prevSignature = JSON.stringify(window.AppState.messages.map((m) => m.id));
+    const nextSignature = JSON.stringify(combined.map((m) => m.id));
+
+    window.AppState.messages = combined;
+    if (!silent || prevSignature !== nextSignature) {
+      window.renderMessageList();
     }
   } catch (err) {
-    console.warn('Audit log fallback:', err);
+    if (!silent) console.error('Sync messages error:', err);
   }
 };
 
@@ -453,8 +449,28 @@ async function enterWorkspace() {
   if (emailEl) emailEl.textContent = user.email_address || '';
   if (roleEl) roleEl.textContent = user.role || '';
 
-  const userRole = String(user.role || '').toLowerCase();
-  const canViewAllTeamMail = userRole === 'admin' || userRole === 'hr';
+  // Refresh latest role & status from Supabase in case sessionStorage was stale
+  if (window.AppState.supabase && user.id) {
+    try {
+      const { data: freshUser } = await window.AppState.supabase
+        .from('mail_accounts')
+        .select('id, employee_name, email_address, role, department, is_active')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (freshUser) {
+        Object.assign(user, freshUser);
+        window.AppState.currentUser = user;
+        sessionStorage.setItem('teammail_user', JSON.stringify(user));
+        if (nameEl) nameEl.textContent = user.employee_name || '';
+        if (roleEl) roleEl.textContent = user.role || '';
+      }
+    } catch (e) {
+      console.warn('Session role refresh skipped:', e);
+    }
+  }
+
+  const userRole = String(user.role || '').trim().toLowerCase();
+  const canViewAllTeamMail = userRole === 'hr' || userRole === 'admin';
   const allTeamNavBtn = document.getElementById('nav-all-team-mail');
   if (allTeamNavBtn) {
     allTeamNavBtn.classList.toggle('hidden', !canViewAllTeamMail);
@@ -644,8 +660,8 @@ window.renderMessageList = function () {
 
   const searchInput = document.getElementById('mail-search-input');
   const searchQuery = (searchInput?.value || '').toLowerCase();
-  const userRole = String(user.role || '').toLowerCase();
-  const canViewAllTeamMail = userRole === 'admin' || userRole === 'hr';
+  const userRole = String(user.role || '').trim().toLowerCase();
+  const canViewAllTeamMail = userRole === 'hr' || userRole === 'admin';
   let folder = window.AppState.activeFolder;
   if (folder === 'all' && !canViewAllTeamMail) {
     folder = 'inbound';
@@ -868,9 +884,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('.nav-link[data-folder]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetFolder = btn.dataset.folder;
-      const role = String(window.AppState.currentUser?.role || '').toLowerCase();
-      if (targetFolder === 'all' && role !== 'admin' && role !== 'hr') {
-        window.showToast('Access restricted to Admin & HR');
+      const role = String(window.AppState.currentUser?.role || '').trim().toLowerCase();
+      if (targetFolder === 'all' && role !== 'hr' && role !== 'admin') {
+        window.showToast('Access restricted to HR & Admin');
         return;
       }
 
