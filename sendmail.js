@@ -581,6 +581,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('chat-send-btn').disabled = false;
         document.getElementById('chat-message-input').focus();
 
+        if (window.innerWidth <= 820) {
+          document.querySelector('.chat-roster-col')?.classList.add('mobile-hidden');
+          document.getElementById('chat-thread-col')?.classList.remove('mobile-hidden');
+        }
+
         window.renderChatRoster();
         window.renderActiveChatThread();
 
@@ -594,6 +599,13 @@ document.addEventListener('DOMContentLoaded', () => {
             .eq('is_read', false);
         }
       });
+    });
+  };
+
+  document.getElementById('chat-mobile-back-btn')?.addEventListener('click', () => {
+    document.querySelector('.chat-roster-col')?.classList.remove('mobile-hidden');
+    document.getElementById('chat-thread-col')?.classList.add('mobile-hidden');
+  });
     });
   };
 
