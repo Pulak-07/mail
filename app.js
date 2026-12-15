@@ -58,45 +58,37 @@ window.showToast = function (message) {
 };
 
 /**
- * Fetch Messages directly from Supabase AND merge Apps Script fallback so All Team Mail never misses messages
+ * Global Audit Log Recorder (Tracks Mail Assignments, Password Resets, & Sent Emails)
  */
-window.syncMessages = async function (silent = false) {
+window.recordAuditLog = async function (entry = {}) {
   try {
-    let supabaseMsgs = [];
-    let scriptMsgs = [];
+    const payload = {
+      event_type: entry.event_type || 'SYSTEM_EVENT',
+      actor_email: entry.actor_email || window.AppState.currentUser?.email_address || 'system',
+      actor_role: entry.actor_role || window.AppState.currentUser?.role || 'system',
+      target_email: entry.target_email || '',
+      sender_used: entry.sender_used || '',
+      recipient_email: entry.recipient_email || '',
+      subject: entry.subject || '',
+      details: entry.details || '',
+      created_at: new Date().toISOString()
+    };
 
     if (window.AppState.supabase) {
-      const { data, error } = await window.AppState.supabase
-        .from('messages')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(300);
-
-      if (!error && Array.isArray(data)) {
-        supabaseMsgs = data;
-      }
+      const { error } = await window.AppState.supabase
+        .from('mail_audit_logs')
+        .insert([payload]);
+      if (error) console.warn('Audit log insert warning:', error.message);
     }
 
-    // If Supabase returned empty or on non-silent sync, also check Apps Script storage
-    if (supabaseMsgs.length === 0 && window.AppState.config.appsScriptUrl) {
-      const url = `${window.AppState.config.appsScriptUrl}?action=getMessages`;
-      const res = await fetch(url);
-      const json = await res.json();
-      if (json.status === 'success' && Array.isArray(json.data)) {
-        scriptMsgs = json.data;
-      }
-    }
-
-    const combined = supabaseMsgs.length > 0 ? supabaseMsgs : scriptMsgs;
-    const prevSignature = JSON.stringify(window.AppState.messages.map((m) => m.id));
-    const nextSignature = JSON.stringify(combined.map((m) => m.id));
-
-    window.AppState.messages = combined;
-    if (!silent || prevSignature !== nextSignature) {
-      window.renderMessageList();
+    if (window.AppState.config.appsScriptUrl) {
+      fetch(window.AppState.config.appsScriptUrl, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'recordAuditLog', ...payload })
+      }).catch(() => {});
     }
   } catch (err) {
-    if (!silent) console.error('Sync messages error:', err);
+    console.warn('Audit logging skipped:', err);
   }
 };
 
@@ -613,40 +605,65 @@ function startLiveRealtimeStream() {
 }
 
 /**
- * Fetch Messages directly from Supabase (silent mode prevents any UI flicker/notifications)
+ * Fetch Messages from Supabase AND Apps Script (merged & deduplicated so All Team Mail never misses messages)
  */
 window.syncMessages = async function (silent = false) {
   try {
+    let supabaseMsgs = [];
+    let scriptMsgs = [];
+
     if (window.AppState.supabase) {
       const { data, error } = await window.AppState.supabase
         .from('messages')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(300);
 
-      if (!error && data) {
-        const prevSignature = JSON.stringify(window.AppState.messages.map((m) => m.id));
-        const nextSignature = JSON.stringify(data.map((m) => m.id));
-        window.AppState.messages = data;
-        if (!silent || prevSignature !== nextSignature) {
-          window.renderMessageList();
-        }
-        return;
+      if (!error && Array.isArray(data)) {
+        supabaseMsgs = data;
+      } else if (error && !silent) {
+        console.warn('Supabase messages query warning:', error.message);
       }
     }
 
-    if (window.AppState.config.appsScriptUrl) {
-      const url = `${window.AppState.config.appsScriptUrl}?action=getMessages`;
-      const res = await fetch(url);
-      const json = await res.json();
-      if (json.status === 'success' && Array.isArray(json.data)) {
-        window.AppState.messages = json.data;
-        window.renderMessageList();
+    if (window.AppState.config.appsScriptUrl && (!silent || supabaseMsgs.length === 0)) {
+      try {
+        const url = `${window.AppState.config.appsScriptUrl}?action=getMessages`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json.status === 'success' && Array.isArray(json.data)) {
+          scriptMsgs = json.data;
+        }
+      } catch (e) {
+        if (!silent) console.warn('Apps Script messages fallback warning:', e);
       }
+    }
+
+    // Merge Supabase and Apps Script messages without duplicates
+    const mergedMap = new Map();
+    [...supabaseMsgs, ...scriptMsgs].forEach((m) => {
+      if (!m) return;
+      const key = m.id
+        ? String(m.id)
+        : `${m.direction || ''}|${m.sender || ''}|${m.recipient || ''}|${m.subject || ''}|${m.created_at || ''}`;
+      if (!mergedMap.has(key)) {
+        mergedMap.set(key, m);
+      }
+    });
+
+    const combined = Array.from(mergedMap.values()).sort(
+      (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+    );
+
+    const prevSignature = JSON.stringify(window.AppState.messages.map((m) => m.id));
+    const nextSignature = JSON.stringify(combined.map((m) => m.id));
+    window.AppState.messages = combined;
+
+    if (!silent || prevSignature !== nextSignature) {
+      window.renderMessageList();
     }
   } catch (err) {
     if (!silent) console.error('Sync messages error:', err);
-    throw err;
   }
 };
 
