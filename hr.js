@@ -1,10 +1,10 @@
 /**
  * ============================================================================
- * REDONE MAIL — HR & MULTI-DOMAIN EMPLOYEE MANAGEMENT SYSTEM (hr.js)
- * - Strictly isolates verified domains so comma-separated strings NEVER leak
- *   into employee email addresses.
- * - Uses the `password` column cleanly across Apps Script & Supabase.
- * - Enforces HR role checks (`role === 'hr'`) for managing employee accounts.
+ * REDONE MAIL — HR, MASTER PASSWORD RESET & AUDIT LOGS MODULE (hr.js)
+ * - Assigns new mail accounts with `must_change_password = true`
+ * - Allows HR to reset any employee or admin account password using their
+ *   HR Master Password (HR's own login password)
+ * - Logs all mail assignments, password resets, and tracks sent messages
  * ============================================================================
  */
 
@@ -30,9 +30,6 @@
       .replace(/"/g, '&quot;');
   }
 
-  /**
-   * Extract and deduplicate all individual domains from AppState
-   */
   function getCleanDomainObjects() {
     const state = window.AppState || {};
     const cfg = state.config || {};
@@ -81,9 +78,6 @@
     return Array.from(map.values());
   }
 
-  /**
-   * Render Domain Dropdown & Active Secret Domains List inside HR Modal
-   */
   function renderDomainControls() {
     const select = document.getElementById('hr-domain-select');
     const listContainer = document.getElementById('hr-domains-list');
@@ -143,7 +137,7 @@
       if (window.AppState?.supabase) {
         const { data, error } = await window.AppState.supabase
           .from('mail_accounts')
-          .select('id, employee_name, email_address, role, department, is_active, created_at')
+          .select('id, employee_name, email_address, role, department, is_active, must_change_password, created_at')
           .order('created_at', { ascending: true });
 
         if (!error && Array.isArray(data)) {
@@ -167,6 +161,95 @@
     }
   };
 
+  /**
+   * Sync & Render Audit Logs (Mail Assignments, Password Resets, & Sent Emails)
+   */
+  window.syncAuditLogs = async function () {
+    if (!isCurrentUserAdminOrHr()) return;
+
+    try {
+      if (window.AppState?.supabase) {
+        const { data, error } = await window.AppState.supabase
+          .from('mail_audit_logs')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200);
+
+        if (!error && Array.isArray(data)) {
+          window.AppState.auditLogs = data;
+          window.renderAuditLogsTable();
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn('Audit logs fetch warning:', err);
+    }
+    window.renderAuditLogsTable();
+  };
+
+  window.renderAuditLogsTable = function () {
+    const tbody = document.getElementById('audit-logs-tbody');
+    const countBadge = document.getElementById('count-audit-logs');
+    const searchInput = document.getElementById('audit-log-search');
+    const logs = window.AppState?.auditLogs || [];
+
+    if (countBadge) countBadge.textContent = logs.length;
+    if (!tbody) return;
+
+    const query = (searchInput?.value || '').trim().toLowerCase();
+    const filtered = query
+      ? logs.filter(
+          (log) =>
+            (log.event_type || '').toLowerCase().includes(query) ||
+            (log.actor_email || '').toLowerCase().includes(query) ||
+            (log.target_email || '').toLowerCase().includes(query) ||
+            (log.sender_used || '').toLowerCase().includes(query) ||
+            (log.recipient_email || '').toLowerCase().includes(query) ||
+            (log.subject || '').toLowerCase().includes(query) ||
+            (log.details || '').toLowerCase().includes(query)
+        )
+      : logs;
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center">No audit logs recorded yet.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered
+      .map((log) => {
+        const timeStr = log.created_at ? new Date(log.created_at).toLocaleString() : '—';
+        const ev = String(log.event_type || 'EVENT').toUpperCase();
+        let badgeClass = 'audit-badge';
+        if (ev.includes('SENT')) badgeClass += ' sent';
+        else if (ev.includes('PASSWORD') || ev.includes('RESET')) badgeClass += ' security';
+
+        let routeHtml = '—';
+        if (ev === 'MAIL_SENT') {
+          routeHtml = `<div style="font-family:var(--font-mono);font-size:11.5px;">From: <strong>${safeHtml(log.sender_used)}</strong><br>To: ${safeHtml(log.recipient_email)}</div>`;
+        } else if (log.target_email) {
+          routeHtml = `<span style="font-family:var(--font-mono);font-size:12px;">${safeHtml(log.target_email)}</span>`;
+        }
+
+        const detailText = log.subject
+          ? `<strong>Subject:</strong> ${safeHtml(log.subject)}<br><span style="color:var(--text-muted);font-size:11.5px;">${safeHtml(log.details)}</span>`
+          : safeHtml(log.details || '—');
+
+        return `
+          <tr>
+            <td style="font-family:var(--font-mono);font-size:11.5px;white-space:nowrap;">${safeHtml(timeStr)}</td>
+            <td><span class="${badgeClass}">${safeHtml(ev)}</span></td>
+            <td>
+              <div style="font-family:var(--font-mono);font-size:12px;">${safeHtml(log.actor_email)}</div>
+              <span class="user-role-tag">${safeHtml(log.actor_role)}</span>
+            </td>
+            <td>${routeHtml}</td>
+            <td style="font-size:12.5px;">${detailText}</td>
+          </tr>
+        `;
+      })
+      .join('');
+  };
+
   function renderEmployeeTable() {
     const tbody = document.getElementById('hr-employee-tbody');
     const countBadge = document.getElementById('count-employees');
@@ -181,7 +264,7 @@
     if (!tbody) return;
 
     if (employees.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" class="text-center">No employees found.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center">No accounts found.</td></tr>`;
       return;
     }
 
@@ -189,10 +272,15 @@
       .map((emp) => {
         const isSelf = currentUser && String(emp.id) === String(currentUser.id);
         const isActive = emp.is_active !== false;
+        const needsPwChange = emp.must_change_password === true;
 
-        const statusBadge = isActive
+        let statusBadge = isActive
           ? `<span class="status-badge-active">Active</span>`
           : `<span class="status-badge-terminated">Terminated</span>`;
+
+        if (isActive && needsPwChange) {
+          statusBadge += `<span class="status-badge-pending" title="User must change default password on next login">Default PW</span>`;
+        }
 
         let actionHtml = `<span style="color:var(--text-muted);font-size:12px;">HR Only</span>`;
 
@@ -200,13 +288,15 @@
           if (isSelf) {
             actionHtml = `<span style="color:var(--text-muted);font-size:12px;">Current HR Session</span>`;
           } else {
+            const resetBtn = `<button type="button" class="btn-info-sm" data-reset-id="${safeHtml(emp.id)}" data-emp-email="${safeHtml(emp.email_address)}" data-emp-name="${safeHtml(emp.employee_name)}">Reset PW</button>`;
+
             const terminateBtn = isActive
-              ? `<button type="button" class="btn-warning-sm" data-terminate-id="${safeHtml(emp.id)}" data-next-state="false" data-emp-name="${safeHtml(emp.employee_name)}">Terminate</button>`
-              : `<button type="button" class="btn-success-sm" data-terminate-id="${safeHtml(emp.id)}" data-next-state="true" data-emp-name="${safeHtml(emp.employee_name)}">Reactivate</button>`;
+              ? `<button type="button" class="btn-warning-sm" data-terminate-id="${safeHtml(emp.id)}" data-next-state="false" data-emp-name="${safeHtml(emp.employee_name)}" data-emp-email="${safeHtml(emp.email_address)}">Terminate</button>`
+              : `<button type="button" class="btn-success-sm" data-terminate-id="${safeHtml(emp.id)}" data-next-state="true" data-emp-name="${safeHtml(emp.employee_name)}" data-emp-email="${safeHtml(emp.email_address)}">Reactivate</button>`;
 
-            const deleteBtn = `<button type="button" class="btn-danger-sm" data-delete-id="${safeHtml(emp.id)}" data-emp-name="${safeHtml(emp.employee_name)}">Delete</button>`;
+            const deleteBtn = `<button type="button" class="btn-danger-sm" data-delete-id="${safeHtml(emp.id)}" data-emp-name="${safeHtml(emp.employee_name)}" data-emp-email="${safeHtml(emp.email_address)}">Delete</button>`;
 
-            actionHtml = `<div class="hr-action-group">${terminateBtn}${deleteBtn}</div>`;
+            actionHtml = `<div class="hr-action-group">${resetBtn}${terminateBtn}${deleteBtn}</div>`;
           }
         }
 
@@ -223,10 +313,16 @@
       .join('');
 
     if (isHr) {
+      tbody.querySelectorAll('button[data-reset-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openHrResetModal(btn.dataset.resetId, btn.dataset.empName, btn.dataset.empEmail);
+        });
+      });
+
       tbody.querySelectorAll('button[data-terminate-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const nextActive = btn.dataset.nextState === 'true';
-          toggleTerminateEmployee(btn.dataset.terminateId, btn.dataset.empName, nextActive);
+          toggleTerminateEmployee(btn.dataset.terminateId, btn.dataset.empName, btn.dataset.empEmail, nextActive);
         });
       });
 
@@ -245,13 +341,114 @@
           }
           btn.dataset.confirmed = 'false';
           btn.textContent = 'Delete';
-          removeEmployee(btn.dataset.deleteId, btn.dataset.empName);
+          removeEmployee(btn.dataset.deleteId, btn.dataset.empName, btn.dataset.empEmail);
         });
       });
     }
   }
 
-  async function toggleTerminateEmployee(id, name, isActive) {
+  /**
+   * Open HR Master Password Reset Modal
+   */
+  function openHrResetModal(id, name, email) {
+    if (!isCurrentUserHr()) return;
+    document.getElementById('reset-target-id').value = id;
+    document.getElementById('reset-target-name').value = name;
+    document.getElementById('reset-target-email').value = email;
+    document.getElementById('reset-display-user').textContent = name;
+    document.getElementById('reset-display-email').textContent = email;
+    document.getElementById('reset-hr-master-password').value = '';
+    document.getElementById('reset-new-temp-password').value = '';
+    document.getElementById('hr-reset-error')?.classList.add('hidden');
+    document.getElementById('hr-reset-modal')?.classList.remove('hidden');
+  }
+
+  /**
+   * Verify HR Master Password (HR Login Password) & Reset Target Account
+   */
+  async function handleHrMasterPasswordReset(e) {
+    e.preventDefault();
+    if (!isCurrentUserHr()) return;
+
+    const hrUser = window.AppState.currentUser;
+    const targetId = document.getElementById('reset-target-id').value;
+    const targetEmail = document.getElementById('reset-target-email').value;
+    const targetName = document.getElementById('reset-target-name').value;
+    const hrMasterPw = (document.getElementById('reset-hr-master-password').value || '').trim();
+    const newTempPw = (document.getElementById('reset-new-temp-password').value || '').trim();
+    const errBox = document.getElementById('hr-reset-error');
+    const submitBtn = document.getElementById('confirm-hr-reset-btn');
+
+    if (errBox) errBox.classList.add('hidden');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Verifying Master Key...';
+    }
+
+    try {
+      if (!window.AppState?.supabase) {
+        throw new Error('Database connection unavailable.');
+      }
+
+      // 1. Verify HR's own login password as the Master Password
+      const { data: hrRecord, error: hrCheckErr } = await window.AppState.supabase
+        .from('mail_accounts')
+        .select('password, role, is_active')
+        .eq('id', hrUser.id)
+        .single();
+
+      if (hrCheckErr || !hrRecord) {
+        throw new Error('Unable to verify HR session credentials.');
+      }
+
+      if (String(hrRecord.role || '').toLowerCase() !== 'hr' || hrRecord.is_active === false) {
+        throw new Error('Unauthorized: Active HR privileges required.');
+      }
+
+      if (String(hrRecord.password || '').trim() !== hrMasterPw) {
+        throw new Error('Invalid HR Master Password. Enter your HR account login password.');
+      }
+
+      // 2. Update target account password and enforce mandatory password change on next login
+      const { error: updateErr } = await window.AppState.supabase
+        .from('mail_accounts')
+        .update({
+          password: newTempPw,
+          must_change_password: true
+        })
+        .eq('id', targetId);
+
+      if (updateErr) {
+        throw new Error(updateErr.message);
+      }
+
+      // 3. Record audit log
+      await window.recordAuditLog({
+        event_type: 'PASSWORD_RESET',
+        actor_email: hrUser.email_address,
+        actor_role: hrUser.role,
+        target_email: targetEmail,
+        details: `HR reset password for ${targetName} (${targetEmail}) using HR Master Password`
+      });
+
+      document.getElementById('hr-reset-modal')?.classList.add('hidden');
+      window.showToast?.(`Password reset for ${targetName}. Default password change enforced.`);
+      await window.syncEmployees();
+      await window.syncAuditLogs();
+    } catch (err) {
+      if (errBox) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Reset Account Password';
+      }
+    }
+  }
+
+  async function toggleTerminateEmployee(id, name, email, isActive) {
     if (!isCurrentUserHr()) return;
     const feedback = document.getElementById('hr-feedback');
     if (feedback) feedback.classList.add('hidden');
@@ -273,8 +470,6 @@
         const result = await res.json();
         if (result.status === 'success') {
           succeeded = true;
-        } else {
-          throw new Error(result.message || 'Failed to update employee status');
         }
       }
 
@@ -287,8 +482,17 @@
       }
 
       const actionLabel = isActive ? 'Reactivated' : 'Terminated';
+      await window.recordAuditLog({
+        event_type: 'ACCOUNT_STATUS',
+        actor_email: window.AppState.currentUser.email_address,
+        actor_role: window.AppState.currentUser.role,
+        target_email: email,
+        details: `${actionLabel} mail account for ${name} (${email})`
+      });
+
       window.showToast?.(`${actionLabel} user: ${name}`);
       await window.syncEmployees();
+      await window.syncAuditLogs();
     } catch (err) {
       if (feedback) {
         feedback.textContent = err.message;
@@ -298,7 +502,7 @@
     }
   }
 
-  async function removeEmployee(id, name) {
+  async function removeEmployee(id, name, email) {
     if (!isCurrentUserHr()) return;
     const feedback = document.getElementById('hr-feedback');
     if (feedback) feedback.classList.add('hidden');
@@ -319,8 +523,6 @@
         const result = await res.json();
         if (result.status === 'success') {
           succeeded = true;
-        } else {
-          throw new Error(result.message || 'Could not delete employee');
         }
       }
 
@@ -332,8 +534,17 @@
         if (error) throw new Error(error.message);
       }
 
+      await window.recordAuditLog({
+        event_type: 'ACCOUNT_DELETED',
+        actor_email: window.AppState.currentUser.email_address,
+        actor_role: window.AppState.currentUser.role,
+        target_email: email,
+        details: `Permanently deleted account ${name} (${email})`
+      });
+
       window.showToast?.(`Permanently deleted ${name}`);
       await window.syncEmployees();
+      await window.syncAuditLogs();
     } catch (err) {
       if (feedback) {
         feedback.textContent = err.message;
@@ -350,21 +561,65 @@
     const addForm = document.getElementById('hr-add-employee-form');
     const permissionBanner = document.getElementById('hr-permission-banner');
 
+    // Tab switching inside HR & Logs Modal
+    document.querySelectorAll('.tab-btn[data-hr-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        const targetTab = tabBtn.dataset.hrTab;
+        document.querySelectorAll('.tab-btn[data-hr-tab]').forEach((b) => b.classList.remove('active'));
+        tabBtn.classList.add('active');
+
+        document.getElementById('hr-tab-directory')?.classList.toggle('hidden', targetTab !== 'directory');
+        document.getElementById('hr-tab-logs')?.classList.toggle('hidden', targetTab !== 'logs');
+
+        if (targetTab === 'logs') {
+          window.syncAuditLogs();
+        }
+      });
+    });
+
+    const auditSearch = document.getElementById('audit-log-search');
+    if (auditSearch) auditSearch.addEventListener('input', window.renderAuditLogsTable);
+
+    const refreshLogsBtn = document.getElementById('refresh-audit-logs-btn');
+    if (refreshLogsBtn) {
+      refreshLogsBtn.addEventListener('click', async () => {
+        await window.syncAuditLogs();
+        window.showToast?.('Audit logs refreshed');
+      });
+    }
+
+    // Reset Modal controls
+    const hrResetForm = document.getElementById('hr-reset-form');
+    if (hrResetForm) hrResetForm.addEventListener('submit', handleHrMasterPasswordReset);
+
+    document.getElementById('close-hr-reset-btn')?.addEventListener('click', () => {
+      document.getElementById('hr-reset-modal')?.classList.add('hidden');
+    });
+    document.getElementById('cancel-hr-reset-btn')?.addEventListener('click', () => {
+      document.getElementById('hr-reset-modal')?.classList.add('hidden');
+    });
+
     if (openHrBtn && hrModal) {
       openHrBtn.addEventListener('click', async () => {
         const isHr = isCurrentUserHr();
-        const canEditFooter = isCurrentUserAdminOrHr();
+        const canViewLogs = isCurrentUserAdminOrHr();
+
         if (addForm) {
           addForm.style.display = isHr ? 'grid' : 'none';
+        }
+
+        const auditTabBtn = document.getElementById('tab-btn-audit-logs');
+        if (auditTabBtn) {
+          auditTabBtn.classList.toggle('hidden', !canViewLogs);
         }
 
         const footerBox = document.getElementById('hr-global-footer-box');
         const footerInput = document.getElementById('hr-global-footer-input');
         const footerPreview = document.getElementById('hr-global-footer-preview');
         if (footerBox) {
-          footerBox.classList.toggle('hidden', !canEditFooter);
+          footerBox.classList.toggle('hidden', !canViewLogs);
         }
-        if (canEditFooter && footerInput) {
+        if (canViewLogs && footerInput) {
           if (typeof window.syncGlobalFooter === 'function') {
             await window.syncGlobalFooter();
           }
@@ -376,13 +631,13 @@
 
         if (permissionBanner) {
           if (isHr) {
-            permissionBanner.textContent = 'HR Mode Active: Domains are synced from your Vercel & Apps Script Secrets.';
+            permissionBanner.textContent = 'HR Mode Active: Assign new mail IDs, reset passwords with your HR Master Key, and audit all team communications.';
             permissionBanner.className = 'alert-box info';
-          } else if (canEditFooter) {
-            permissionBanner.textContent = 'Admin Mode: You can update the Global Organization Mail Footer below. Employee creation requires HR role.';
+          } else if (canViewLogs) {
+            permissionBanner.textContent = 'Admin Mode: View Mail & Assignment Audit Logs and manage the Global Organization Footer. Account creation/resets require HR role.';
             permissionBanner.className = 'alert-box info';
           } else {
-            permissionBanner.textContent = 'Read-Only Directory: Only users with the HR role can manage employee accounts.';
+            permissionBanner.textContent = 'Read-Only Directory: Only HR can assign mail IDs or reset passwords.';
             permissionBanner.className = 'alert-box error';
           }
           permissionBanner.classList.remove('hidden');
@@ -391,6 +646,7 @@
         document.getElementById('hr-feedback')?.classList.add('hidden');
         await window.syncDomains();
         await window.syncEmployees();
+        if (canViewLogs) await window.syncAuditLogs();
         hrModal.classList.remove('hidden');
       });
     }
@@ -428,7 +684,7 @@
 
           window.showToast?.('Global organization mail footer saved!');
         } catch (err) {
-          window.showToast?.('Saved locally (run schema.sql to sync across devices)');
+          window.showToast?.('Saved locally');
         } finally {
           saveFooterBtn.disabled = false;
           saveFooterBtn.textContent = 'Save Global Footer';
@@ -477,7 +733,7 @@
 
         if (!name || !cleanPrefix || !selectedDomain || !password) {
           if (feedback) {
-            feedback.textContent = 'Please provide a valid name, email prefix, domain, and password.';
+            feedback.textContent = 'Please provide a valid name, email prefix, domain, and default password.';
             feedback.className = 'alert-box error';
             feedback.classList.remove('hidden');
           }
@@ -486,7 +742,7 @@
 
         if (addBtn) {
           addBtn.disabled = true;
-          addBtn.textContent = 'Creating ID...';
+          addBtn.textContent = 'Assigning ID...';
         }
         if (feedback) feedback.classList.add('hidden');
 
@@ -506,7 +762,8 @@
                 domain: selectedDomain,
                 department: department,
                 role: role,
-                password: password
+                password: password,
+                must_change_password: true
               })
             });
 
@@ -514,7 +771,7 @@
             if (result.status === 'success') {
               created = true;
             } else {
-              throw new Error(result.message || 'Failed to add employee');
+              throw new Error(result.message || 'Failed to assign mail account');
             }
           }
 
@@ -526,24 +783,41 @@
                 department: department,
                 role: role,
                 password: password,
-                is_active: true
+                is_active: true,
+                must_change_password: true
               }
             ]);
             if (error) throw new Error(error.message);
+          } else if (created && window.AppState?.supabase) {
+            // Ensure must_change_password is explicitly flagged true in Supabase even if Apps Script created the row
+            await window.AppState.supabase
+              .from('mail_accounts')
+              .update({ must_change_password: true })
+              .ilike('email_address', fullEmail);
           }
+
+          // Record mandatory audit log for new mail assignment
+          await window.recordAuditLog({
+            event_type: 'MAIL_ASSIGNED',
+            actor_email: window.AppState.currentUser.email_address,
+            actor_role: window.AppState.currentUser.role,
+            target_email: fullEmail,
+            details: `HR assigned new ${role.toUpperCase()} mailbox to ${name} (Dept: ${department}) — Default password change required on first login`
+          });
 
           addForm.reset();
           if (deptInput) deptInput.value = 'Operations';
           renderDomainControls();
 
           if (feedback) {
-            feedback.textContent = `New ID created: ${name} (${fullEmail})`;
+            feedback.textContent = `Mail assigned: ${name} (${fullEmail}). User must change default password upon first login.`;
             feedback.className = 'alert-box success';
             feedback.classList.remove('hidden');
           }
 
-          window.showToast?.(`Created ID for ${name}`);
+          window.showToast?.(`Assigned mail ID for ${name}`);
           await window.syncEmployees();
+          await window.syncAuditLogs();
         } catch (err) {
           if (feedback) {
             feedback.textContent = err.message;
@@ -553,7 +827,7 @@
         } finally {
           if (addBtn) {
             addBtn.disabled = false;
-            addBtn.textContent = '+ Create ID';
+            addBtn.textContent = '+ Assign Mail';
           }
         }
       });
