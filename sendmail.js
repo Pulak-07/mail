@@ -606,8 +606,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('.chat-roster-col')?.classList.remove('mobile-hidden');
     document.getElementById('chat-thread-col')?.classList.add('mobile-hidden');
   });
-    });
-  };
 
   window.renderActiveChatThread = function () {
     const feedEl = document.getElementById('chat-messages-feed');
