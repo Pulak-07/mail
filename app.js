@@ -3,7 +3,8 @@
  * REDONE MAIL CORE FRONTEND CONTROLLER (app.js)
  * - Fetches environment secrets via /api/config with built-in fallbacks
  * - Initializes Supabase Client & Realtime Sync
- * - Handles Password Login, Folder Filtering, Message Reading & Branding Sync
+ * - Enforces mandatory first-login password change for HR-assigned accounts
+ * - Provides global Audit Logging helper (`window.recordAuditLog`)
  * ============================================================================
  */
 
@@ -24,9 +25,11 @@ window.AppState = {
   realtimeChannel: null,
   pollInterval: null,
   currentUser: null,
+  pendingPasswordUser: null,
   domains: [],
   employees: [],
   messages: [],
+  auditLogs: [],
   activeFolder: 'inbound',
   selectedMessage: null
 };
@@ -49,7 +52,54 @@ window.showToast = function (message) {
 };
 
 /**
- * Apply Custom Favicon, Logo & Brand Title (Fetched from Google Apps Script)
+ * Global Audit Log Recorder (tracks mail assignments, password changes, & sent emails)
+ */
+window.recordAuditLog = async function ({
+  event_type,
+  actor_email,
+  actor_role,
+  target_email = '',
+  sender_used = '',
+  recipient_email = '',
+  subject = '',
+  details = ''
+}) {
+  const currentUser = window.AppState.currentUser || {};
+  const entry = {
+    event_type: event_type || 'SYSTEM_EVENT',
+    actor_email: actor_email || currentUser.email_address || 'system',
+    actor_role: actor_role || currentUser.role || 'system',
+    target_email: target_email || '',
+    sender_used: sender_used || '',
+    recipient_email: recipient_email || '',
+    subject: subject || '',
+    details: details || '',
+    created_at: new Date().toISOString()
+  };
+
+  try {
+    if (window.AppState.supabase) {
+      const { error } = await window.AppState.supabase
+        .from('mail_audit_logs')
+        .insert([entry]);
+
+      if (error) {
+        console.warn('Supabase audit log insert failed (check schema_update.sql):', error.message);
+      }
+    }
+
+    // Also keep local session cache updated immediately
+    window.AppState.auditLogs = [entry, ...(window.AppState.auditLogs || [])];
+    if (typeof window.renderAuditLogsTable === 'function') {
+      window.renderAuditLogsTable();
+    }
+  } catch (err) {
+    console.warn('Audit log fallback:', err);
+  }
+};
+
+/**
+ * Apply Custom Favicon, Logo & Brand Title
  */
 function applyBrandingAssets(remoteBranding = {}) {
   const appName = (remoteBranding.appName || window.AppState.branding.APP_NAME || 'REDONE').trim();
@@ -92,9 +142,6 @@ function applyBrandingAssets(remoteBranding = {}) {
   }
 }
 
-/**
- * Fetch Logo, Favicon & Brand Name from Google Apps Script Properties
- */
 async function syncAppsScriptBranding() {
   const scriptUrl = window.AppState.config.appsScriptUrl;
   if (!scriptUrl) return;
@@ -110,9 +157,6 @@ async function syncAppsScriptBranding() {
   }
 }
 
-/**
- * Utility: Copy text safely to clipboard
- */
 window.copyToClipboard = function (text, label = 'Copied to clipboard') {
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard
@@ -134,9 +178,6 @@ function fallbackCopy(text, label) {
   window.showToast(label);
 }
 
-/**
- * Utility: Escape HTML characters for safe UI rendering
- */
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -146,7 +187,7 @@ function escapeHtml(str) {
 }
 
 /**
- * Step 1: Load Vercel Environment Variables from /api/config (with fallback)
+ * Step 1: Load Vercel Environment Variables from /api/config
  */
 async function loadVercelEnvironment() {
   const banner = document.getElementById('env-status-banner');
@@ -220,7 +261,8 @@ async function loadVercelEnvironment() {
 }
 
 /**
- * Step 2: Handle Employee Login via Email & Password
+ * Step 2: Handle Employee & Admin Login via Email & Password
+ * - Checks `must_change_password` flag for newly assigned or HR-reset accounts
  */
 async function handleLogin(e) {
   e.preventDefault();
@@ -245,7 +287,7 @@ async function handleLogin(e) {
 
     const { data, error } = await window.AppState.supabase
       .from('mail_accounts')
-      .select('id, employee_name, email_address, role, department, password, is_active')
+      .select('id, employee_name, email_address, role, department, password, is_active, must_change_password')
       .ilike('email_address', email)
       .limit(1);
 
@@ -266,6 +308,17 @@ async function handleLogin(e) {
       throw new Error('Your account has been terminated by HR.');
     }
 
+    // Check if HR assigned a default password or triggered a reset
+    if (user.must_change_password === true) {
+      window.AppState.pendingPasswordUser = { ...user, oldPassword: password };
+      const emailSpan = document.getElementById('force-pw-email');
+      if (emailSpan) emailSpan.textContent = user.email_address;
+      document.getElementById('force-pw-error')?.classList.add('hidden');
+      document.getElementById('force-password-form')?.reset();
+      document.getElementById('force-password-modal')?.classList.remove('hidden');
+      return;
+    }
+
     delete user.password;
     window.AppState.currentUser = user;
     sessionStorage.setItem('teammail_user', JSON.stringify(user));
@@ -279,6 +332,99 @@ async function handleLogin(e) {
     if (btn) {
       btn.disabled = false;
       btn.textContent = 'Continue to Inbox';
+    }
+  }
+}
+
+/**
+ * Step 2B: Handle Mandatory First-Login / Post-Reset Password Update
+ */
+async function handleForcePasswordSubmit(e) {
+  e.preventDefault();
+  const pending = window.AppState.pendingPasswordUser;
+  if (!pending) return;
+
+  const newPw = (document.getElementById('force-new-password')?.value || '').trim();
+  const confirmPw = (document.getElementById('force-confirm-password')?.value || '').trim();
+  const errBox = document.getElementById('force-pw-error');
+  const submitBtn = document.getElementById('force-pw-submit-btn');
+
+  if (errBox) errBox.classList.add('hidden');
+
+  if (newPw.length < 6) {
+    if (errBox) {
+      errBox.textContent = 'New password must be at least 6 characters long.';
+      errBox.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (newPw === pending.oldPassword) {
+    if (errBox) {
+      errBox.textContent = 'New password cannot be the same as your HR-assigned default password.';
+      errBox.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (newPw !== confirmPw) {
+    if (errBox) {
+      errBox.textContent = 'Passwords do not match. Please re-enter.';
+      errBox.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Updating...';
+  }
+
+  try {
+    const { error } = await window.AppState.supabase
+      .from('mail_accounts')
+      .update({
+        password: newPw,
+        must_change_password: false
+      })
+      .eq('id', pending.id);
+
+    if (error) throw new Error(error.message);
+
+    const finalizedUser = {
+      id: pending.id,
+      employee_name: pending.employee_name,
+      email_address: pending.email_address,
+      role: pending.role,
+      department: pending.department,
+      is_active: pending.is_active,
+      must_change_password: false
+    };
+
+    window.AppState.pendingPasswordUser = null;
+    window.AppState.currentUser = finalizedUser;
+    sessionStorage.setItem('teammail_user', JSON.stringify(finalizedUser));
+
+    await window.recordAuditLog({
+      event_type: 'PASSWORD_CHANGED',
+      actor_email: finalizedUser.email_address,
+      actor_role: finalizedUser.role,
+      target_email: finalizedUser.email_address,
+      details: 'User changed default HR-assigned password on first login'
+    });
+
+    document.getElementById('force-password-modal')?.classList.add('hidden');
+    window.showToast('Password updated! Welcome to REDONE Workspace.');
+    await enterWorkspace();
+  } catch (err) {
+    if (errBox) {
+      errBox.textContent = err.message;
+      errBox.classList.remove('hidden');
+    }
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Update Password & Enter';
     }
   }
 }
@@ -301,7 +447,6 @@ async function enterWorkspace() {
   if (emailEl) emailEl.textContent = user.email_address || '';
   if (roleEl) roleEl.textContent = user.role || '';
 
-  // Restrict "All Team Mail" visibility strictly to Admin & HR roles
   const userRole = String(user.role || '').toLowerCase();
   const canViewAllTeamMail = userRole === 'admin' || userRole === 'hr';
   const allTeamNavBtn = document.getElementById('nav-all-team-mail');
@@ -314,6 +459,7 @@ async function enterWorkspace() {
 
   if (typeof window.syncDomains === 'function') await window.syncDomains();
   if (typeof window.syncEmployees === 'function') await window.syncEmployees();
+  if (typeof window.syncAuditLogs === 'function') await window.syncAuditLogs();
   await window.syncMessages();
 
   startLiveRealtimeStream();
@@ -351,9 +497,9 @@ function startLiveRealtimeStream() {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'mail_domains' },
+        { event: '*', schema: 'public', table: 'mail_audit_logs' },
         () => {
-          if (typeof window.syncDomains === 'function') window.syncDomains();
+          if (typeof window.syncAuditLogs === 'function') window.syncAuditLogs();
         }
       )
       .subscribe((status) => {
@@ -371,7 +517,7 @@ function startLiveRealtimeStream() {
 }
 
 /**
- * Fetch Messages directly from Supabase (with Apps Script fallback)
+ * Fetch Messages directly from Supabase
  */
 window.syncMessages = async function () {
   try {
@@ -556,6 +702,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const loginForm = document.getElementById('login-form');
   if (loginForm) loginForm.addEventListener('submit', handleLogin);
+
+  const forcePwForm = document.getElementById('force-password-form');
+  if (forcePwForm) forcePwForm.addEventListener('submit', handleForcePasswordSubmit);
+
+  const forcePwCancelBtn = document.getElementById('force-pw-cancel-btn');
+  if (forcePwCancelBtn) {
+    forcePwCancelBtn.addEventListener('click', () => {
+      window.AppState.pendingPasswordUser = null;
+      document.getElementById('force-password-modal')?.classList.add('hidden');
+    });
+  }
 
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
