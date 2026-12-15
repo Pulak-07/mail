@@ -1,66 +1,14 @@
 /**
  * ============================================================================
  * REDONE MAIL CORE FRONTEND CONTROLLER (app.js)
- * - Fetches environment secrets via /api/config with built-in fallbacks
- * - Persists user login session for 1 month (30 days) across page refreshes
- * - Enforces mandatory first-login password change for HR-assigned accounts
- * - Provides global Audit Logging helper (`window.recordAuditLog`)
+ * - 30-day persistent login session (only logs out after 1 month or manual Sign Out)
+ * - Enforces mandatory default-password change on first login / HR reset
+ * - Self-service password change for all users
+ * - Records audit logs for all security and mail events
+ * - Merges messages from Supabase & Google Apps Script reliably
+ * - Silent 0.8-second background auto-sync with automatic offline pause/resume
  * ============================================================================
  */
-
-const SESSION_STORAGE_KEY = 'redone_persistent_session_v1';
-const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 1 Month (30 Days)
-
-function savePersistentSession(user) {
-  if (!user) return;
-  const payload = {
-    user,
-    expiresAt: Date.now() + SESSION_MAX_AGE_MS
-  };
-  try {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
-    sessionStorage.setItem('teammail_user', JSON.stringify(user));
-  } catch (e) {
-    console.warn('Session persistence warning:', e);
-  }
-}
-
-function loadPersistentSession() {
-  try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.user && parsed.expiresAt) {
-        if (Date.now() < Number(parsed.expiresAt)) {
-          return parsed.user;
-        } else {
-          // Expired after 1 month -> clear session
-          localStorage.removeItem(SESSION_STORAGE_KEY);
-          sessionStorage.removeItem('teammail_user');
-          return null;
-        }
-      }
-    }
-    // Migrate legacy sessionStorage if present
-    const legacyRaw = sessionStorage.getItem('teammail_user');
-    if (legacyRaw) {
-      const legacyUser = JSON.parse(legacyRaw);
-      if (legacyUser) {
-        savePersistentSession(legacyUser);
-        return legacyUser;
-      }
-    }
-  } catch (e) {
-    localStorage.removeItem(SESSION_STORAGE_KEY);
-    sessionStorage.removeItem('teammail_user');
-  }
-  return null;
-}
-
-function clearPersistentSession() {
-  localStorage.removeItem(SESSION_STORAGE_KEY);
-  sessionStorage.removeItem('teammail_user');
-}
 
 window.AppState = {
   branding: {
@@ -77,9 +25,9 @@ window.AppState = {
   },
   supabase: null,
   realtimeChannel: null,
-  pollInterval: null,
   fastSyncTimer: null,
-  fastSyncInFlight: false,
+  isSyncingTick: false,
+  tickCounter: 0,
   isOfflinePaused: false,
   currentUser: null,
   pendingPasswordUser: null,
@@ -88,14 +36,59 @@ window.AppState = {
   messages: [],
   drafts: [],
   chats: [],
-  activeChatPartner: null,
   auditLogs: [],
   activeFolder: 'inbound',
-  selectedMessage: null
+  selectedMessage: null,
+  activeChatPartner: null,
+  globalFooter: ''
 };
 
+const SESSION_STORAGE_KEY = 'redone_mail_session_v2';
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 Days (1 Month)
+
+function savePersistentSession(user) {
+  try {
+    const cleanUser = { ...user };
+    delete cleanUser.password;
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        user: cleanUser,
+        expiresAt: Date.now() + SESSION_TTL_MS
+      })
+    );
+  } catch (err) {
+    console.warn('Unable to persist session in localStorage:', err);
+  }
+}
+
+function loadPersistentSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.user || !parsed.expiresAt) {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    if (Date.now() > Number(parsed.expiresAt)) {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    return parsed.user;
+  } catch (err) {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    return null;
+  }
+}
+
+function clearPersistentSession() {
+  localStorage.removeItem(SESSION_STORAGE_KEY);
+  sessionStorage.removeItem('teammail_user');
+}
+
 /**
- * Global Toast Notification Helper
+ * Global Toast Notification Helper (used only for explicit user actions)
  */
 window.showToast = function (message) {
   const container = document.getElementById('toast-container');
@@ -112,37 +105,45 @@ window.showToast = function (message) {
 };
 
 /**
- * Global Audit Log Recorder (Tracks Mail Assignments, Password Resets, & Sent Emails)
+ * Centralized Audit Log Recorder (Supabase + Apps Script fallback)
  */
 window.recordAuditLog = async function (entry = {}) {
-  try {
-    const payload = {
-      event_type: entry.event_type || 'SYSTEM_EVENT',
-      actor_email: entry.actor_email || window.AppState.currentUser?.email_address || 'system',
-      actor_role: entry.actor_role || window.AppState.currentUser?.role || 'system',
-      target_email: entry.target_email || '',
-      sender_used: entry.sender_used || '',
-      recipient_email: entry.recipient_email || '',
-      subject: entry.subject || '',
-      details: entry.details || '',
-      created_at: new Date().toISOString()
-    };
+  const payload = {
+    event_type: String(entry.event_type || 'SYSTEM_EVENT').toUpperCase(),
+    actor_email: String(entry.actor_email || window.AppState.currentUser?.email_address || 'system').trim(),
+    actor_role: String(entry.actor_role || window.AppState.currentUser?.role || 'system').trim(),
+    target_email: String(entry.target_email || '').trim(),
+    sender_used: String(entry.sender_used || '').trim(),
+    recipient_email: String(entry.recipient_email || '').trim(),
+    subject: String(entry.subject || '').trim(),
+    details: String(entry.details || '').trim(),
+    created_at: new Date().toISOString()
+  };
 
+  window.AppState.auditLogs = [payload, ...(window.AppState.auditLogs || [])];
+
+  try {
     if (window.AppState.supabase) {
       const { error } = await window.AppState.supabase
         .from('mail_audit_logs')
         .insert([payload]);
-      if (error) console.warn('Audit log insert warning:', error.message);
+      if (error) {
+        console.error('Supabase mail_audit_logs insert failed:', error);
+        window.showToast(`DB Audit Log Error: ${error.message}`);
+      }
     }
 
     if (window.AppState.config.appsScriptUrl) {
       fetch(window.AppState.config.appsScriptUrl, {
         method: 'POST',
-        body: JSON.stringify({ action: 'recordAuditLog', ...payload })
+        body: JSON.stringify({
+          action: 'recordAuditLog',
+          ...payload
+        })
       }).catch(() => {});
     }
   } catch (err) {
-    console.warn('Audit logging skipped:', err);
+    console.warn('Audit log write warning:', err);
   }
 };
 
@@ -309,7 +310,7 @@ async function loadVercelEnvironment() {
 }
 
 /**
- * Step 2: Handle Employee & Admin Login via Email & Password
+ * Step 2: Handle Employee / Admin / HR Login
  */
 async function handleLogin(e) {
   e.preventDefault();
@@ -334,7 +335,7 @@ async function handleLogin(e) {
 
     const { data, error } = await window.AppState.supabase
       .from('mail_accounts')
-      .select('id, employee_name, email_address, role, department, password, is_active, must_change_password')
+      .select('*')
       .ilike('email_address', email)
       .limit(1);
 
@@ -357,10 +358,11 @@ async function handleLogin(e) {
 
     if (user.must_change_password === true) {
       window.AppState.pendingPasswordUser = { ...user, oldPassword: password };
-      const emailSpan = document.getElementById('force-pw-email');
-      if (emailSpan) emailSpan.textContent = user.email_address;
+      const forceEmailEl = document.getElementById('force-pw-email');
+      if (forceEmailEl) forceEmailEl.textContent = user.email_address;
+      document.getElementById('force-new-password').value = '';
+      document.getElementById('force-confirm-password').value = '';
       document.getElementById('force-pw-error')?.classList.add('hidden');
-      document.getElementById('force-password-form')?.reset();
       document.getElementById('force-password-modal')?.classList.remove('hidden');
       return;
     }
@@ -383,7 +385,7 @@ async function handleLogin(e) {
 }
 
 /**
- * Step 2B: Handle Mandatory First-Login / Post-Reset Password Update
+ * Step 2B: Complete Mandatory Default Password Change on First Login / HR Reset
  */
 async function handleForcePasswordSubmit(e) {
   e.preventDefault();
@@ -407,7 +409,7 @@ async function handleForcePasswordSubmit(e) {
 
   if (newPw === pending.oldPassword) {
     if (errBox) {
-      errBox.textContent = 'New password cannot be the same as your HR-assigned default password.';
+      errBox.textContent = 'New password must be different from your HR-assigned default password.';
       errBox.classList.remove('hidden');
     }
     return;
@@ -423,7 +425,7 @@ async function handleForcePasswordSubmit(e) {
 
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Updating...';
+    submitBtn.textContent = 'Saving New Password...';
   }
 
   try {
@@ -435,32 +437,28 @@ async function handleForcePasswordSubmit(e) {
       })
       .eq('id', pending.id);
 
-    if (error) throw new Error(error.message);
-
-    const finalizedUser = {
-      id: pending.id,
-      employee_name: pending.employee_name,
-      email_address: pending.email_address,
-      role: pending.role,
-      department: pending.department,
-      is_active: pending.is_active,
-      must_change_password: false
-    };
-
-    window.AppState.pendingPasswordUser = null;
-    window.AppState.currentUser = finalizedUser;
-    savePersistentSession(finalizedUser);
+    if (error) {
+      throw new Error(error.message);
+    }
 
     await window.recordAuditLog({
       event_type: 'PASSWORD_CHANGED',
-      actor_email: finalizedUser.email_address,
-      actor_role: finalizedUser.role,
-      target_email: finalizedUser.email_address,
-      details: 'User changed default HR-assigned password on first login'
+      actor_email: pending.email_address,
+      actor_role: pending.role,
+      target_email: pending.email_address,
+      details: `${pending.employee_name} changed mandatory default password on login`
     });
 
+    const authenticatedUser = { ...pending, must_change_password: false };
+    delete authenticatedUser.password;
+    delete authenticatedUser.oldPassword;
+
+    window.AppState.pendingPasswordUser = null;
+    window.AppState.currentUser = authenticatedUser;
+    savePersistentSession(authenticatedUser);
+
     document.getElementById('force-password-modal')?.classList.add('hidden');
-    window.showToast('Password updated! Welcome to REDONE Workspace.');
+    window.showToast('Password updated! Welcome to REDONE Mail.');
     await enterWorkspace();
   } catch (err) {
     if (errBox) {
@@ -476,11 +474,122 @@ async function handleForcePasswordSubmit(e) {
 }
 
 /**
- * Step 3: Enter Workspace & Subscribe to Live Realtime Updates
+ * Step 2C: Handle Self-Service Password Change inside Workspace
+ */
+async function handleSelfPasswordChange(e) {
+  e.preventDefault();
+  const user = window.AppState.currentUser;
+  if (!user || !window.AppState.supabase) return;
+
+  const currentPw = (document.getElementById('user-current-pw')?.value || '').trim();
+  const newPw = (document.getElementById('user-new-pw')?.value || '').trim();
+  const confirmPw = (document.getElementById('user-confirm-new-pw')?.value || '').trim();
+  const feedback = document.getElementById('user-change-pw-feedback');
+  const submitBtn = document.getElementById('submit-user-change-pw-btn');
+
+  if (feedback) feedback.classList.add('hidden');
+
+  if (newPw.length < 6) {
+    if (feedback) {
+      feedback.textContent = 'New password must be at least 6 characters.';
+      feedback.className = 'alert-box error';
+      feedback.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (newPw !== confirmPw) {
+    if (feedback) {
+      feedback.textContent = 'New passwords do not match.';
+      feedback.className = 'alert-box error';
+      feedback.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Updating...';
+  }
+
+  try {
+    const { data, error: fetchErr } = await window.AppState.supabase
+      .from('mail_accounts')
+      .select('password')
+      .eq('id', user.id)
+      .single();
+
+    if (fetchErr || !data) throw new Error('Could not verify current password.');
+    if (String(data.password || '').trim() !== currentPw) {
+      throw new Error('Current password is incorrect.');
+    }
+
+    const { error: updateErr } = await window.AppState.supabase
+      .from('mail_accounts')
+      .update({ password: newPw, must_change_password: false })
+      .eq('id', user.id);
+
+    if (updateErr) throw new Error(updateErr.message);
+
+    await window.recordAuditLog({
+      event_type: 'SELF_PASSWORD_CHANGE',
+      actor_email: user.email_address,
+      actor_role: user.role,
+      target_email: user.email_address,
+      details: `${user.employee_name} updated their own account password`
+    });
+
+    document.getElementById('user-change-pw-modal')?.classList.add('hidden');
+    document.getElementById('user-change-pw-form')?.reset();
+    window.showToast('Your account password has been updated!');
+  } catch (err) {
+    if (feedback) {
+      feedback.textContent = err.message;
+      feedback.className = 'alert-box error';
+      feedback.classList.remove('hidden');
+    }
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Update Password';
+    }
+  }
+}
+
+/**
+ * Step 3: Enter Workspace & Start 0.8s Silent Auto-Sync Engine
  */
 async function enterWorkspace() {
-  const user = window.AppState.currentUser;
+  let user = window.AppState.currentUser;
   if (!user) return;
+
+  // Refresh latest role & active status from Supabase so role permissions are never stale
+  if (window.AppState.supabase && user.email_address) {
+    try {
+      const { data } = await window.AppState.supabase
+        .from('mail_accounts')
+        .select('*')
+        .ilike('email_address', user.email_address)
+        .limit(1);
+
+      if (data && data.length > 0) {
+        if (data[0].is_active === false) {
+          clearPersistentSession();
+          window.AppState.currentUser = null;
+          document.getElementById('workspace-view')?.classList.add('hidden');
+          document.getElementById('login-view')?.classList.remove('hidden');
+          return;
+        }
+        const refreshed = { ...data[0] };
+        delete refreshed.password;
+        user = refreshed;
+        window.AppState.currentUser = refreshed;
+        savePersistentSession(refreshed);
+      }
+    } catch (err) {
+      console.warn('Using cached profile:', err);
+    }
+  }
 
   document.getElementById('login-view')?.classList.add('hidden');
   document.getElementById('workspace-view')?.classList.remove('hidden');
@@ -493,39 +602,7 @@ async function enterWorkspace() {
   if (emailEl) emailEl.textContent = user.email_address || '';
   if (roleEl) roleEl.textContent = user.role || '';
 
-  // Refresh latest role & status from Supabase while keeping existing 30-day expiry window
-  if (window.AppState.supabase && user.id) {
-    try {
-      const { data: freshUser } = await window.AppState.supabase
-        .from('mail_accounts')
-        .select('id, employee_name, email_address, role, department, is_active')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (freshUser) {
-        if (freshUser.is_active === false) {
-          clearPersistentSession();
-          window.AppState.currentUser = null;
-          document.getElementById('workspace-view')?.classList.add('hidden');
-          document.getElementById('login-view')?.classList.remove('hidden');
-          window.showToast('Your account has been terminated by HR.');
-          return;
-        }
-        Object.assign(user, freshUser);
-        window.AppState.currentUser = user;
-        try {
-          const existingRaw = localStorage.getItem(SESSION_STORAGE_KEY);
-          const existingExpiry = existingRaw ? JSON.parse(existingRaw).expiresAt : Date.now() + SESSION_MAX_AGE_MS;
-          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ user, expiresAt: existingExpiry }));
-        } catch (e) {}
-        if (nameEl) nameEl.textContent = user.employee_name || '';
-        if (roleEl) roleEl.textContent = user.role || '';
-      }
-    } catch (e) {
-      console.warn('Session role refresh skipped:', e);
-    }
-  }
-
+  // Hierarchy: HR (Top Root Authority) > Admin > Employee
   const userRole = String(user.role || '').trim().toLowerCase();
   const canViewAllTeamMail = userRole === 'hr' || userRole === 'admin';
   const allTeamNavBtn = document.getElementById('nav-all-team-mail');
@@ -538,93 +615,33 @@ async function enterWorkspace() {
 
   if (typeof window.syncDomains === 'function') await window.syncDomains();
   if (typeof window.syncEmployees === 'function') await window.syncEmployees();
-  if (typeof window.syncAuditLogs === 'function') await window.syncAuditLogs();
   if (typeof window.syncDrafts === 'function') await window.syncDrafts();
   if (typeof window.syncTeamChats === 'function') await window.syncTeamChats(true);
-  await window.syncMessages();
+  await window.syncMessages(true);
 
-  startLiveRealtimeStream();
-  startSilentFastSync();
+  startSilentFastSyncEngine();
 }
 
 /**
- * Silent 0.8s Background Sync Loop for Live Chat & Mailbox
+ * Silent 0.8s Background Sync Engine with Automatic Offline Pause & Online Resume
  */
-function startSilentFastSync() {
-  if (window.AppState.fastSyncTimer) {
-    clearTimeout(window.AppState.fastSyncTimer);
-    window.AppState.fastSyncTimer = null;
-  }
-
-  const updateNetIndicator = (online) => {
-    const netText = document.getElementById('chat-net-text');
-    const liveText = document.getElementById('live-sync-text');
-    if (netText) netText.textContent = online ? '0.8s' : 'Paused';
-    if (liveText) liveText.textContent = online ? 'Live' : 'Offline';
-  };
-
-  window.addEventListener('offline', () => {
-    window.AppState.isOfflinePaused = true;
-    updateNetIndicator(false);
-  });
-
-  window.addEventListener('online', () => {
-    window.AppState.isOfflinePaused = false;
-    updateNetIndicator(true);
-    scheduleNext(100);
-  });
-
-  let tickCounter = 0;
-
-  async function runTick() {
-    if (!window.AppState.currentUser) return;
-
-    if (!navigator.onLine || window.AppState.isOfflinePaused) {
-      updateNetIndicator(false);
-      scheduleNext(2500);
-      return;
-    }
-
-    if (window.AppState.fastSyncInFlight) {
-      scheduleNext(800);
-      return;
-    }
-
-    window.AppState.fastSyncInFlight = true;
-    try {
-      if (typeof window.syncTeamChats === 'function') {
-        await window.syncTeamChats(true);
-      }
-
-      tickCounter = (tickCounter + 1) % 4;
-      if (tickCounter === 0) {
-        await window.syncMessages(true);
-      }
-
-      updateNetIndicator(true);
-      scheduleNext(800);
-    } catch (err) {
-      updateNetIndicator(false);
-      scheduleNext(3500);
-    } finally {
-      window.AppState.fastSyncInFlight = false;
-    }
-  }
-
-  function scheduleNext(delayMs) {
-    if (!window.AppState.currentUser) return;
-    window.AppState.fastSyncTimer = setTimeout(runTick, delayMs);
-  }
-
-  scheduleNext(800);
-}
-
-/**
- * Live Dynamic View: Subscribe to Supabase Realtime + Fallback Sync
- */
-function startLiveRealtimeStream() {
+function updateConnectionPill(isOnline) {
   const liveText = document.getElementById('live-sync-text');
+  const chatNetText = document.getElementById('chat-net-text');
+  const chatNetBadge = document.getElementById('chat-net-badge');
 
+  if (isOnline) {
+    if (liveText) liveText.textContent = 'Live';
+    if (chatNetText) chatNetText.textContent = '0.8s';
+    if (chatNetBadge) chatNetBadge.style.opacity = '1';
+  } else {
+    if (liveText) liveText.textContent = 'Paused';
+    if (chatNetText) chatNetText.textContent = 'Offline';
+    if (chatNetBadge) chatNetBadge.style.opacity = '0.55';
+  }
+}
+
+function startSilentFastSyncEngine() {
   if (window.AppState.supabase && !window.AppState.realtimeChannel) {
     window.AppState.realtimeChannel = window.AppState.supabase
       .channel('teammail-live-feed')
@@ -656,17 +673,72 @@ function startLiveRealtimeStream() {
           if (typeof window.syncAuditLogs === 'function') window.syncAuditLogs();
         }
       )
-      .subscribe((status) => {
-        if (liveText) {
-          liveText.textContent = status === 'SUBSCRIBED' ? 'Live' : 'Syncing';
+      .subscribe();
+  }
+
+  window.addEventListener('offline', () => {
+    window.AppState.isOfflinePaused = true;
+    updateConnectionPill(false);
+  });
+
+  window.addEventListener('online', () => {
+    window.AppState.isOfflinePaused = false;
+    updateConnectionPill(true);
+    if (window.AppState.currentUser) {
+      if (typeof window.syncTeamChats === 'function') window.syncTeamChats(true);
+      window.syncMessages(true);
+    }
+  });
+
+  if (!window.AppState.fastSyncTimer) {
+    window.AppState.fastSyncTimer = setInterval(async () => {
+      if (!window.AppState.currentUser) return;
+
+      if (!navigator.onLine) {
+        if (!window.AppState.isOfflinePaused) {
+          window.AppState.isOfflinePaused = true;
+          updateConnectionPill(false);
         }
-      });
+        return;
+      }
+
+      if (window.AppState.isOfflinePaused) {
+        window.AppState.isOfflinePaused = false;
+        updateConnectionPill(true);
+      }
+
+      if (window.AppState.isSyncingTick) return;
+      window.AppState.isSyncingTick = true;
+      window.AppState.tickCounter = (window.AppState.tickCounter + 1) % 10000;
+
+      try {
+        // Every 0.8s: silently sync live user-to-user chat
+        if (typeof window.syncTeamChats === 'function') {
+          await window.syncTeamChats(true);
+        }
+
+        // Every ~4 seconds (5 ticks * 800ms): silently sync mailbox & employees
+        if (window.AppState.tickCounter % 5 === 0) {
+          await window.syncMessages(true);
+        }
+        if (window.AppState.tickCounter % 15 === 0 && typeof window.syncEmployees === 'function') {
+          await window.syncEmployees();
+        }
+      } catch (err) {
+        window.AppState.isOfflinePaused = true;
+        updateConnectionPill(false);
+      } finally {
+        window.AppState.isSyncingTick = false;
+      }
+    }, 800);
   }
 }
 
 /**
- * Fetch Messages from Supabase AND Apps Script (merged & deduplicated)
+ * Fetch Messages from Supabase & Apps Script (merged & deduplicated so All Team Mail never misses rows)
  */
+let lastMessagesSnapshot = '';
+
 window.syncMessages = async function (silent = false) {
   try {
     let supabaseMsgs = [];
@@ -681,7 +753,8 @@ window.syncMessages = async function (silent = false) {
       if (!error && Array.isArray(data)) {
         supabaseMsgs = data;
       } else if (error && !silent) {
-        console.warn('Supabase messages query warning:', error.message);
+        console.error('Supabase messages select error:', error);
+        window.showToast(`DB Messages Read Error: ${error.message}`);
       }
     }
 
@@ -693,31 +766,28 @@ window.syncMessages = async function (silent = false) {
         if (json.status === 'success' && Array.isArray(json.data)) {
           scriptMsgs = json.data;
         }
-      } catch (e) {
-        if (!silent) console.warn('Apps Script messages fallback warning:', e);
+      } catch (scriptErr) {
+        // Ignore background Apps Script polling failure
       }
     }
 
-    const mergedMap = new Map();
-    [...supabaseMsgs, ...scriptMsgs].forEach((m) => {
-      if (!m) return;
+    // Merge and deduplicate messages across Supabase and Apps Script
+    const seen = new Set();
+    const combined = [...supabaseMsgs, ...scriptMsgs].filter((m) => {
       const key = m.id
-        ? String(m.id)
-        : `${m.direction || ''}|${m.sender || ''}|${m.recipient || ''}|${m.subject || ''}|${m.created_at || ''}`;
-      if (!mergedMap.has(key)) {
-        mergedMap.set(key, m);
-      }
+        ? `id:${m.id}`
+        : `sig:${m.direction}|${m.sender}|${m.recipient}|${m.subject}|${m.created_at}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
 
-    const combined = Array.from(mergedMap.values()).sort(
-      (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-    );
+    combined.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
 
-    const prevSignature = JSON.stringify(window.AppState.messages.map((m) => m.id));
-    const nextSignature = JSON.stringify(combined.map((m) => m.id));
-    window.AppState.messages = combined;
-
-    if (!silent || prevSignature !== nextSignature) {
+    const snap = JSON.stringify(combined.map((m) => `${m.id}:${m.subject}:${m.created_at}`));
+    if (snap !== lastMessagesSnapshot || !silent) {
+      lastMessagesSnapshot = snap;
+      window.AppState.messages = combined;
       window.renderMessageList();
     }
   } catch (err) {
@@ -726,7 +796,7 @@ window.syncMessages = async function (silent = false) {
 };
 
 /**
- * Render Filtered Message List (Inbound, Outbound, Drafts, or All Team Mail)
+ * Render Filtered Message List or Drafts for Current User
  */
 window.renderMessageList = function () {
   const container = document.getElementById('message-list-container');
@@ -750,7 +820,7 @@ window.renderMessageList = function () {
   const userSent = window.AppState.messages.filter(
     (m) => m.direction === 'outbound' && (m.sender || '').toLowerCase() === userEmail
   );
-  const userDrafts = window.AppState.drafts || [];
+  const userDrafts = Array.isArray(window.AppState.drafts) ? window.AppState.drafts : [];
 
   const countInbox = document.getElementById('count-inbox');
   const countSent = document.getElementById('count-sent');
@@ -763,18 +833,17 @@ window.renderMessageList = function () {
   if (countAll) countAll.textContent = canViewAllTeamMail ? window.AppState.messages.length : 0;
 
   if (folder === 'drafts') {
-    let filteredDrafts = userDrafts;
-    if (searchQuery) {
-      filteredDrafts = filteredDrafts.filter(
-        (d) =>
-          (d.recipient_email || '').toLowerCase().includes(searchQuery) ||
-          (d.subject || '').toLowerCase().includes(searchQuery) ||
-          (d.body_text || '').toLowerCase().includes(searchQuery)
-      );
-    }
+    const filteredDrafts = searchQuery
+      ? userDrafts.filter(
+          (d) =>
+            (d.recipient_email || '').toLowerCase().includes(searchQuery) ||
+            (d.subject || '').toLowerCase().includes(searchQuery) ||
+            (d.body_text || '').toLowerCase().includes(searchQuery)
+        )
+      : userDrafts;
 
     if (filteredDrafts.length === 0) {
-      container.innerHTML = `<div class="empty-state">No saved drafts.</div>`;
+      container.innerHTML = `<div class="empty-state">No saved drafts. Click "+ Compose Message" and use "Save Draft".</div>`;
       return;
     }
 
@@ -782,11 +851,11 @@ window.renderMessageList = function () {
       .map((draft) => {
         const timeStr = draft.updated_at
           ? new Date(draft.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : '';
+          : 'Draft';
         return `
-          <div class="message-item draft-item" data-draft-id="${escapeHtml(draft.id)}">
+          <div class="message-item" data-draft-id="${escapeHtml(draft.id)}">
             <div class="msg-top-row">
-              <span class="msg-sender" style="color:var(--warning);">[Draft] To: ${escapeHtml(draft.recipient_email || '(No recipient)')}</span>
+              <span class="msg-sender" style="color:var(--warning);">Draft → ${escapeHtml(draft.recipient_email || '(No recipient)')}</span>
               <span>${escapeHtml(timeStr)}</span>
             </div>
             <div class="msg-subject">${escapeHtml(draft.subject || '(No Subject)')}</div>
@@ -796,9 +865,9 @@ window.renderMessageList = function () {
       })
       .join('');
 
-    container.querySelectorAll('.draft-item').forEach((el) => {
+    container.querySelectorAll('.message-item[data-draft-id]').forEach((el) => {
       el.addEventListener('click', () => {
-        const draft = window.AppState.drafts.find((d) => String(d.id) === String(el.dataset.draftId));
+        const draft = userDrafts.find((d) => String(d.id) === String(el.dataset.draftId));
         if (draft && typeof window.openDraftInCompose === 'function') {
           window.openDraftInCompose(draft);
         }
@@ -830,7 +899,12 @@ window.renderMessageList = function () {
   container.innerHTML = filtered
     .map((msg) => {
       const isSelected = window.AppState.selectedMessage && String(window.AppState.selectedMessage.id) === String(msg.id);
-      const party = msg.direction === 'inbound' ? msg.sender : `To: ${msg.recipient}`;
+      const party =
+        folder === 'all'
+          ? `${msg.sender} → ${msg.recipient}`
+          : msg.direction === 'inbound'
+          ? msg.sender
+          : `To: ${msg.recipient}`;
       const timeStr = msg.created_at
         ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : '';
@@ -849,7 +923,7 @@ window.renderMessageList = function () {
     })
     .join('');
 
-  container.querySelectorAll('.message-item').forEach((el) => {
+  container.querySelectorAll('.message-item[data-id]').forEach((el) => {
     el.addEventListener('click', () => {
       const msg = window.AppState.messages.find((m) => String(m.id) === String(el.dataset.id));
       if (msg) openMessageReader(msg);
@@ -857,9 +931,6 @@ window.renderMessageList = function () {
   });
 };
 
-/**
- * Display Selected Email in Right Reader Pane
- */
 function openMessageReader(msg) {
   window.AppState.selectedMessage = msg;
   window.renderMessageList();
@@ -882,9 +953,6 @@ function openMessageReader(msg) {
   if (bodyEl) bodyEl.innerHTML = msg.body_html || '<p>(No content)</p>';
 }
 
-/**
- * Delete currently viewed message from Supabase
- */
 async function deleteSelectedMessage() {
   const msg = window.AppState.selectedMessage;
   if (!msg || !window.AppState.supabase) return;
@@ -903,7 +971,7 @@ async function deleteSelectedMessage() {
   document.getElementById('reader-content')?.classList.add('hidden');
   document.getElementById('reader-empty')?.classList.remove('hidden');
   window.showToast('Message deleted');
-  await window.syncMessages();
+  await window.syncMessages(false);
 }
 
 /**
@@ -914,7 +982,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadVercelEnvironment();
   syncAppsScriptBranding();
 
-  // Restore 1-month persistent session on page refresh
+  // Restore 30-day persistent login session if still valid
   const savedUser = loadPersistentSession();
   if (savedUser) {
     window.AppState.currentUser = savedUser;
@@ -935,17 +1003,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  // Self-service password change modal bindings
+  const openChangePwBtn = document.getElementById('open-change-pw-btn');
+  const userChangePwModal = document.getElementById('user-change-pw-modal');
+  const userChangePwForm = document.getElementById('user-change-pw-form');
+
+  openChangePwBtn?.addEventListener('click', () => {
+    document.getElementById('user-change-pw-feedback')?.classList.add('hidden');
+    userChangePwForm?.reset();
+    userChangePwModal?.classList.remove('hidden');
+  });
+
+  document.getElementById('close-user-change-pw-btn')?.addEventListener('click', () => {
+    userChangePwModal?.classList.add('hidden');
+  });
+  document.getElementById('cancel-user-change-pw-btn')?.addEventListener('click', () => {
+    userChangePwModal?.classList.add('hidden');
+  });
+  userChangePwForm?.addEventListener('submit', handleSelfPasswordChange);
+
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
       clearPersistentSession();
       window.AppState.currentUser = null;
-      if (window.AppState.pollInterval) {
-        clearInterval(window.AppState.pollInterval);
-        window.AppState.pollInterval = null;
-      }
       if (window.AppState.fastSyncTimer) {
-        clearTimeout(window.AppState.fastSyncTimer);
+        clearInterval(window.AppState.fastSyncTimer);
         window.AppState.fastSyncTimer = null;
       }
       document.getElementById('workspace-view')?.classList.add('hidden');
@@ -975,6 +1058,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         mailReaderPane?.classList.add('hidden');
         chatPane?.classList.remove('hidden');
         if (typeof window.renderChatRoster === 'function') window.renderChatRoster();
+        if (typeof window.syncTeamChats === 'function') window.syncTeamChats(false);
         return;
       }
 
@@ -982,108 +1066,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       mailListPane?.classList.remove('hidden');
       mailReaderPane?.classList.remove('hidden');
 
-      const titles = { inbound: 'Inbox', outbound: 'Sent', drafts: 'Drafts', all: 'All Team Mail' };
+      const titles = {
+        inbound: 'Inbox',
+        outbound: 'Sent',
+        drafts: 'Drafts',
+        all: 'All Team Mail'
+      };
       const folderTitle = document.getElementById('folder-title');
       if (folderTitle) folderTitle.textContent = titles[targetFolder] || 'Mailbox';
       window.renderMessageList();
     });
-  });
-
-  // Self-Service Password Change Modal Handlers
-  const openChangePwBtn = document.getElementById('open-change-pw-btn');
-  const userChangePwModal = document.getElementById('user-change-pw-modal');
-  const userChangePwForm = document.getElementById('user-change-pw-form');
-
-  openChangePwBtn?.addEventListener('click', () => {
-    userChangePwForm?.reset();
-    document.getElementById('user-change-pw-feedback')?.classList.add('hidden');
-    userChangePwModal?.classList.remove('hidden');
-  });
-
-  document.getElementById('close-user-change-pw-btn')?.addEventListener('click', () => {
-    userChangePwModal?.classList.add('hidden');
-  });
-  document.getElementById('cancel-user-change-pw-btn')?.addEventListener('click', () => {
-    userChangePwModal?.classList.add('hidden');
-  });
-
-  userChangePwForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const user = window.AppState.currentUser;
-    if (!user || !window.AppState.supabase) return;
-
-    const currentPw = (document.getElementById('user-current-pw')?.value || '').trim();
-    const newPw = (document.getElementById('user-new-pw')?.value || '').trim();
-    const confirmPw = (document.getElementById('user-confirm-new-pw')?.value || '').trim();
-    const feedback = document.getElementById('user-change-pw-feedback');
-    const submitBtn = document.getElementById('submit-user-change-pw-btn');
-
-    if (feedback) feedback.classList.add('hidden');
-
-    if (newPw.length < 6) {
-      if (feedback) {
-        feedback.textContent = 'New password must be at least 6 characters.';
-        feedback.className = 'alert-box error';
-        feedback.classList.remove('hidden');
-      }
-      return;
-    }
-
-    if (newPw !== confirmPw) {
-      if (feedback) {
-        feedback.textContent = 'New passwords do not match.';
-        feedback.className = 'alert-box error';
-        feedback.classList.remove('hidden');
-      }
-      return;
-    }
-
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Updating...';
-    }
-
-    try {
-      const { data: account, error: fetchErr } = await window.AppState.supabase
-        .from('mail_accounts')
-        .select('password')
-        .eq('id', user.id)
-        .single();
-
-      if (fetchErr || !account) throw new Error('Could not verify account.');
-      if (String(account.password || '').trim() !== currentPw) {
-        throw new Error('Current password is incorrect.');
-      }
-
-      const { error: updateErr } = await window.AppState.supabase
-        .from('mail_accounts')
-        .update({ password: newPw, must_change_password: false })
-        .eq('id', user.id);
-
-      if (updateErr) throw new Error(updateErr.message);
-
-      await window.recordAuditLog({
-        event_type: 'PASSWORD_CHANGED',
-        actor_email: user.email_address,
-        actor_role: user.role,
-        target_email: user.email_address,
-        details: 'User updated their account password from workspace settings'
-      });
-
-      userChangePwModal?.classList.add('hidden');
-      window.showToast('Password updated successfully!');
-    } catch (err) {
-      if (feedback) {
-        feedback.textContent = err.message;
-        feedback.className = 'alert-box error';
-        feedback.classList.remove('hidden');
-      }
-    } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Update Password';
-      }
-    }
   });
 
   const searchInput = document.getElementById('mail-search-input');
@@ -1092,7 +1084,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const refreshBtn = document.getElementById('refresh-mail-btn');
   if (refreshBtn) {
     refreshBtn.addEventListener('click', async () => {
-      await window.syncMessages();
+      await window.syncMessages(false);
+      if (typeof window.syncDrafts === 'function') await window.syncDrafts();
       window.showToast('Mailbox synced');
     });
   }
