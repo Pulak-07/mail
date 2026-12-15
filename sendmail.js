@@ -435,7 +435,8 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error(result.message || 'Failed to dispatch email via Resend');
         }
 
-        // Guarantee instant internal Inbox delivery when emailing a teammate / workspace domain
+        // Record outbound message in Supabase if Apps Script did not already insert it,
+        // and deliver an instant inbound copy if recipient is a teammate / workspace domain
         const recipientLower = toEmail.toLowerCase();
         const isInternalRecipient =
           (window.AppState?.employees || []).some(
@@ -445,16 +446,28 @@ document.addEventListener('DOMContentLoaded', () => {
             recipientLower.endsWith(`@${(d.domain_name || '').toLowerCase()}`)
           );
 
-        if (isInternalRecipient && window.AppState?.supabase) {
-          await window.AppState.supabase.from('messages').insert([
+        if (window.AppState?.supabase) {
+          const rowsToInsert = [
             {
-              direction: 'inbound',
+              direction: 'outbound',
               sender: fromEmail,
               recipient: toEmail,
               subject: subject,
               body_html: htmlBody
             }
-          ]);
+          ];
+
+          if (isInternalRecipient) {
+            rowsToInsert.push({
+              direction: 'inbound',
+              sender: fromEmail,
+              recipient: toEmail,
+              subject: subject,
+              body_html: htmlBody
+            });
+          }
+
+          await window.AppState.supabase.from('messages').insert(rowsToInsert);
         }
 
         if (draftId) {
