@@ -435,6 +435,28 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error(result.message || 'Failed to dispatch email via Resend');
         }
 
+        // Guarantee instant internal Inbox delivery when emailing a teammate / workspace domain
+        const recipientLower = toEmail.toLowerCase();
+        const isInternalRecipient =
+          (window.AppState?.employees || []).some(
+            (emp) => (emp.email_address || '').toLowerCase() === recipientLower
+          ) ||
+          (window.AppState?.domains || []).some((d) =>
+            recipientLower.endsWith(`@${(d.domain_name || '').toLowerCase()}`)
+          );
+
+        if (isInternalRecipient && window.AppState?.supabase) {
+          await window.AppState.supabase.from('messages').insert([
+            {
+              direction: 'inbound',
+              sender: fromEmail,
+              recipient: toEmail,
+              subject: subject,
+              body_html: htmlBody
+            }
+          ]);
+        }
+
         if (draftId) {
           await removeDraftById(draftId);
         }
