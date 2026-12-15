@@ -4,6 +4,8 @@
  * - Populates verified sender accounts dynamically
  * - Supports personal HTML/text signature + Admin/HR global organization footer
  * - Dispatches emails through Google Apps Script -> Domain-Matched Resend API
+ * - Records every outbound email in `mail_audit_logs` to track which Admin/HR
+ *   or employee account actually sent the message
  * ============================================================================
  */
 
@@ -16,10 +18,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const replyBtn = document.getElementById('reply-btn');
   const forwardBtn = document.getElementById('forward-btn');
 
-  /**
-   * Populate "From" dropdown with current user's active account (or all active
-   * accounts if logged in as HR/Admin)
-   */
   function populateSenderDropdown() {
     const select = document.getElementById('compose-from');
     const user = window.AppState?.currentUser;
@@ -59,7 +57,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function formatSignatureHtml(rawSig) {
     const trimmed = String(rawSig || '').trim();
     if (!trimmed) return '';
-    // Preserve raw HTML if tags are present; otherwise escape & convert line breaks
     const containsHtmlTags = /<\/?[a-z][\s\S]*>/i.test(trimmed);
     if (containsHtmlTags) {
       return trimmed;
@@ -197,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
     composeForm.addEventListener('submit', async (e) => {
       e.preventDefault();
 
+      const currentUser = window.AppState?.currentUser;
       const fromSelect = document.getElementById('compose-from');
       const fromEmail = fromSelect?.value || '';
       const fromName = fromSelect?.options[fromSelect.selectedIndex]?.dataset?.name || '';
@@ -206,7 +204,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const rawSig = (document.getElementById('compose-signature')?.value || '').trim();
       const includeSig = document.getElementById('compose-include-sig')?.checked;
 
-      // Persist user's signature preferences per email account
       localStorage.setItem(getSignatureStorageKey(), rawSig);
       localStorage.setItem(`${getSignatureStorageKey()}_enabled`, String(Boolean(includeSig)));
 
@@ -245,6 +242,24 @@ document.addEventListener('DOMContentLoaded', () => {
         if (result.status !== 'success') {
           throw new Error(result.message || 'Failed to dispatch email via Resend');
         }
+
+        // Track every outbound email in the audit log (especially when Admin/HR sends on behalf of any account)
+        const loggedInEmail = currentUser?.email_address || fromEmail;
+        const loggedInRole = currentUser?.role || 'employee';
+        const isOnBehalf = loggedInEmail.toLowerCase() !== fromEmail.toLowerCase();
+
+        await window.recordAuditLog?.({
+          event_type: 'MAIL_SENT',
+          actor_email: loggedInEmail,
+          actor_role: loggedInRole,
+          target_email: toEmail,
+          sender_used: fromEmail,
+          recipient_email: toEmail,
+          subject: subject,
+          details: isOnBehalf
+            ? `${loggedInRole.toUpperCase()} (${loggedInEmail}) sent message on behalf of ${fromEmail}`
+            : `Sent directly from ${fromEmail}`
+        });
 
         window.showToast?.(`Email sent to ${toEmail}`);
         closeComposeModal();
