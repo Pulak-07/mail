@@ -3,47 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="theme-color" content="#060609" />
-  <meta name="description" content="REDONE Mail — Next-generation encrypted team workspace." />
+  <meta name="theme-color" content="#06070b" />
+  <meta name="description" content="REDONE Mail — Enterprise encrypted team workspace with audit tracking." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="REDONE Mail" />
   <title>REDONE Mail — Workspace</title>
 
   <!-- Dynamic Favicon, Apple Touch Icon & Embedded PWA Manifest -->
-  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%238b5cf6'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%2309090b'/%3E%3Crect x='1.5' y='1.5' width='61' height='61' rx='16.5' fill='none' stroke='url(%23g)' stroke-width='2.5'/%3E%3Cpath d='M19 17h18c6.6 0 12 5.4 12 12 0 5.1-3.2 9.5-7.8 11.2L49 48H38.5l-6.8-8H27v8h-8V17zm8 7v9.5h9.5c2.6 0 4.8-2.1 4.8-4.8S39.1 24 36.5 24H27z' fill='%23ffffff'/%3E%3Ccircle cx='46' cy='18' r='4.2' fill='%23a78bfa'/%3E%3C/svg%3E" />
-  <link id="app-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='42' fill='%2309090b'/%3E%3Cpath d='M52 46h52c18.2 0 33 14.8 33 33 0 14.1-8.9 26.2-21.5 30.9L137 134h-29l-18.8-22H74v22H52V46zm22 19v28h29c7.7 0 14-6.3 14-14s-6.3-14-14-14H74z' fill='%23ffffff'/%3E%3Ccircle cx='128' cy='50' r='10' fill='%238b5cf6'/%3E%3C/svg%3E" />
-  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22REDONE%20Mail%22%2C%22short_name%22%3A%22REDONE%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23050508%22%2C%22theme_color%22%3A%22%2309090b%22%7D" />
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2306b6d4'/%3E%3Cstop offset='100%25' stop-color='%236366f1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%23090a10'/%3E%3Crect x='1.5' y='1.5' width='61' height='61' rx='16.5' fill='none' stroke='url(%23g)' stroke-width='2.5'/%3E%3Cpath d='M19 17h18c6.6 0 12 5.4 12 12 0 5.1-3.2 9.5-7.8 11.2L49 48H38.5l-6.8-8H27v8h-8V17zm8 7v9.5h9.5c2.6 0 4.8-2.1 4.8-4.8S39.1 24 36.5 24H27z' fill='%23ffffff'/%3E%3Ccircle cx='46' cy='18' r='4.2' fill='%2322d3ee'/%3E%3C/svg%3E" />
+  <link id="app-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='42' fill='%23090a10'/%3E%3Cpath d='M52 46h52c18.2 0 33 14.8 33 33 0 14.1-8.9 26.2-21.5 30.9L137 134h-29l-18.8-22H74v22H52V46zm22 19v28h29c7.7 0 14-6.3 14-14s-6.3-14-14-14H74z' fill='%23ffffff'/%3E%3Ccircle cx='128' cy='50' r='10' fill='%2306b6d4'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22REDONE%20Mail%22%2C%22short_name%22%3A%22REDONE%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%2306070b%22%2C%22theme_color%22%3A%22%23090a10%22%7D" />
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     :root {
-      --bg-base: #050508;
-      --bg-panel: rgba(13, 13, 19, 0.76);
-      --bg-card: rgba(19, 19, 28, 0.85);
-      --bg-elevated: rgba(28, 28, 40, 0.9);
+      --bg-base: #06070b;
+      --bg-panel: rgba(13, 15, 24, 0.82);
+      --bg-card: rgba(18, 21, 34, 0.88);
+      --bg-elevated: rgba(26, 30, 48, 0.94);
       --bg-hover: rgba(255, 255, 255, 0.055);
-      --bg-active: rgba(139, 92, 246, 0.16);
+      --bg-active: rgba(6, 182, 212, 0.14);
 
-      --border-hairline: rgba(255, 255, 255, 0.075);
+      --border-hairline: rgba(255, 255, 255, 0.08);
       --border-glass: rgba(255, 255, 255, 0.14);
-      --border-accent: rgba(139, 92, 246, 0.48);
+      --border-accent: rgba(6, 182, 212, 0.45);
 
       --text-primary: #f8fafc;
-      --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
 
-      --accent: #8b5cf6;
-      --accent-light: #a78bfa;
-      --accent-indigo: #6366f1;
-      --accent-glow: rgba(139, 92, 246, 0.28);
+      --accent: #06b6d4;
+      --accent-light: #22d3ee;
+      --accent-indigo: #4f46e5;
+      --accent-glow: rgba(6, 182, 212, 0.25);
 
       --success: #10b981;
       --success-soft: rgba(16, 185, 129, 0.14);
@@ -51,13 +51,14 @@
       --warning-soft: rgba(245, 158, 11, 0.14);
       --danger: #ef4444;
       --danger-soft: rgba(239, 68, 68, 0.14);
+      --purple-soft: rgba(139, 92, 246, 0.16);
 
-      --radius-sm: 9px;
+      --radius-sm: 10px;
       --radius-md: 14px;
       --radius-lg: 20px;
       --shadow-xl: 0 28px 70px rgba(0, 0, 0, 0.72);
 
-      --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      --font-display: 'Space Grotesk', 'Inter', sans-serif;
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: 'JetBrains Mono', monospace;
 
@@ -66,49 +67,49 @@
     }
 
     html.light {
-      --bg-base: #f4f5f8;
-      --bg-panel: rgba(255, 255, 255, 0.86);
-      --bg-card: rgba(255, 255, 255, 0.94);
+      --bg-base: #f1f5f9;
+      --bg-panel: rgba(255, 255, 255, 0.88);
+      --bg-card: rgba(255, 255, 255, 0.96);
       --bg-elevated: #ffffff;
-      --bg-hover: rgba(15, 23, 42, 0.05);
-      --bg-active: rgba(124, 58, 237, 0.12);
+      --bg-hover: rgba(15, 23, 42, 0.045);
+      --bg-active: rgba(8, 145, 178, 0.11);
 
-      --border-hairline: rgba(15, 23, 42, 0.1);
-      --border-glass: rgba(15, 23, 42, 0.15);
-      --border-accent: rgba(124, 58, 237, 0.45);
+      --border-hairline: rgba(15, 23, 42, 0.09);
+      --border-glass: rgba(15, 23, 42, 0.14);
+      --border-accent: rgba(8, 145, 178, 0.42);
 
       --text-primary: #0f172a;
       --text-secondary: #475569;
       --text-muted: #64748b;
 
-      --accent: #7c3aed;
-      --accent-light: #6d28d9;
-      --accent-indigo: #4f46e5;
-      --accent-glow: rgba(124, 58, 237, 0.18);
+      --accent: #0891b2;
+      --accent-light: #0e7490;
+      --accent-indigo: #4338ca;
+      --accent-glow: rgba(8, 145, 178, 0.16);
 
-      --shadow-xl: 0 20px 50px rgba(15, 23, 42, 0.12);
+      --shadow-xl: 0 20px 50px rgba(15, 23, 42, 0.1);
     }
 
     html.light .ambient-stage {
       background:
-        radial-gradient(ellipse at 18% 12%, rgba(124, 58, 237, 0.09), transparent 45%),
+        radial-gradient(ellipse at 18% 12%, rgba(6, 182, 212, 0.09), transparent 45%),
         radial-gradient(ellipse at 82% 88%, rgba(79, 70, 229, 0.08), transparent 48%),
-        #f4f5f8;
+        #f1f5f9;
     }
 
     html.light .ambient-dots {
-      background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+      background-image: radial-gradient(rgba(15, 23, 42, 0.07) 1px, transparent 1px);
     }
 
     html.light .login-card,
     html.light .sidebar,
     html.light .message-list-column,
     html.light .modal-card {
-      background: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.92);
     }
 
     html.light .message-reader-column {
-      background: rgba(241, 245, 249, 0.65);
+      background: rgba(226, 232, 240, 0.55);
     }
 
     html.light .input-field {
@@ -155,7 +156,7 @@
 
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 99px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
 
     .hidden { display: none !important; }
@@ -170,42 +171,42 @@
       pointer-events: none;
       overflow: hidden;
       background:
-        radial-gradient(ellipse at 18% 12%, rgba(124, 58, 237, 0.18), transparent 45%),
-        radial-gradient(ellipse at 82% 88%, rgba(79, 70, 229, 0.15), transparent 48%),
-        #050508;
+        radial-gradient(ellipse at 15% 12%, rgba(6, 182, 212, 0.16), transparent 46%),
+        radial-gradient(ellipse at 85% 88%, rgba(79, 70, 229, 0.18), transparent 48%),
+        #06070b;
     }
 
     .ambient-dots {
       position: absolute;
       inset: 0;
       background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-      background-size: 28px 28px;
-      mask-image: radial-gradient(circle at 50% 50%, black 25%, transparent 78%);
+      background-size: 26px 26px;
+      mask-image: radial-gradient(circle at 50% 50%, black 28%, transparent 80%);
     }
 
     .glow-orb {
       position: absolute;
       border-radius: 50%;
-      filter: blur(100px);
-      opacity: 0.42;
-      animation: floatSlow 20s ease-in-out infinite alternate;
+      filter: blur(110px);
+      opacity: 0.4;
+      animation: floatSlow 22s ease-in-out infinite alternate;
     }
 
     .orb-alpha {
-      width: 460px;
-      height: 460px;
-      background: radial-gradient(circle, rgba(139, 92, 246, 0.34), transparent 70%);
-      top: -120px;
-      left: -100px;
+      width: 480px;
+      height: 480px;
+      background: radial-gradient(circle, rgba(6, 182, 212, 0.32), transparent 70%);
+      top: -130px;
+      left: -110px;
     }
 
     .orb-beta {
-      width: 400px;
-      height: 400px;
-      background: radial-gradient(circle, rgba(99, 102, 241, 0.28), transparent 70%);
+      width: 420px;
+      height: 420px;
+      background: radial-gradient(circle, rgba(79, 70, 229, 0.32), transparent 70%);
       bottom: -140px;
-      right: 8%;
-      animation-delay: -8s;
+      right: 6%;
+      animation-delay: -9s;
     }
 
     .cursor-aura {
@@ -213,7 +214,7 @@
       inset: 0;
       background: radial-gradient(
         640px circle at var(--cursor-x) var(--cursor-y),
-        rgba(139, 92, 246, 0.11),
+        rgba(6, 182, 212, 0.1),
         transparent 62%
       );
     }
@@ -221,10 +222,6 @@
     @keyframes floatSlow {
       0% { transform: translate3d(0, 0, 0) scale(1); }
       100% { transform: translate3d(28px, -24px, 0) scale(1.06); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .glow-orb, .pulse-dot { animation: none; }
     }
 
     /* BRAND LOCKUP */
@@ -236,17 +233,17 @@
     }
 
     .brand-icon-wrap {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(145deg, rgba(139, 92, 246, 0.22), rgba(15, 15, 22, 0.9));
-      border: 1px solid rgba(139, 92, 246, 0.42);
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, rgba(6, 182, 212, 0.22), rgba(15, 18, 30, 0.92));
+      border: 1px solid rgba(6, 182, 212, 0.42);
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
       flex-shrink: 0;
-      box-shadow: 0 4px 14px rgba(139, 92, 246, 0.22);
+      box-shadow: 0 4px 16px rgba(6, 182, 212, 0.22);
     }
 
     .brand-icon-wrap.custom-active {
@@ -274,9 +271,9 @@
 
     .brand-wordmark {
       font-family: var(--font-display);
-      font-weight: 800;
-      font-size: 16.5px;
-      letter-spacing: 0.15em;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.14em;
       color: var(--text-primary);
     }
 
@@ -287,8 +284,8 @@
       padding: 2px 6px;
       border-radius: 5px;
       color: var(--accent-light);
-      background: rgba(139, 92, 246, 0.15);
-      border: 1px solid rgba(139, 92, 246, 0.32);
+      background: rgba(6, 182, 212, 0.14);
+      border: 1px solid rgba(6, 182, 212, 0.34);
     }
 
     /* BUTTONS, INPUTS & ALERTS */
@@ -314,12 +311,12 @@
       background: linear-gradient(135deg, var(--accent) 0%, var(--accent-indigo) 100%);
       color: #ffffff;
       border-color: rgba(255, 255, 255, 0.16);
-      box-shadow: 0 6px 20px rgba(139, 92, 246, 0.32);
+      box-shadow: 0 6px 20px rgba(6, 182, 212, 0.28);
     }
 
     .btn-primary:hover:not(:disabled) {
       transform: translateY(-1px);
-      box-shadow: 0 10px 26px rgba(139, 92, 246, 0.48);
+      box-shadow: 0 10px 26px rgba(6, 182, 212, 0.42);
       filter: brightness(1.06);
     }
 
@@ -358,6 +355,19 @@
 
     .btn-sm { padding: 6px 12px; font-size: 12.5px; }
     .btn-block { width: 100%; }
+
+    .btn-info-sm {
+      background: rgba(6, 182, 212, 0.14);
+      color: #67e8f9;
+      border: 1px solid rgba(6, 182, 212, 0.34);
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .btn-info-sm:hover { background: var(--accent); color: #06070b; }
 
     .btn-danger-sm {
       background: var(--danger-soft);
@@ -431,7 +441,7 @@
       font-size: 13.5px;
       font-family: inherit;
       color: var(--text-primary);
-      background: rgba(8, 8, 12, 0.72);
+      background: rgba(8, 10, 16, 0.78);
       transition: border-color 0.15s, box-shadow 0.15s;
     }
 
@@ -442,20 +452,25 @@
       box-shadow: 0 0 0 3px var(--accent-glow);
     }
 
-    select.input-field option { background: #12121a; color: #f8fafc; }
+    select.input-field option { background: #101320; color: #f8fafc; }
     .textarea-lg { resize: vertical; min-height: 155px; line-height: 1.6; }
 
     .alert-box {
-      padding: 10px 13px;
+      padding: 11px 14px;
       border-radius: var(--radius-sm);
       font-size: 12.5px;
       margin-bottom: 15px;
-      line-height: 1.45;
+      line-height: 1.48;
     }
     .alert-box.info {
-      background: rgba(139, 92, 246, 0.12);
-      color: #ddd6fe;
-      border: 1px solid rgba(139, 92, 246, 0.3);
+      background: rgba(6, 182, 212, 0.12);
+      color: #a5f3fc;
+      border: 1px solid rgba(6, 182, 212, 0.32);
+    }
+    .alert-box.warning {
+      background: var(--warning-soft);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.35);
     }
     .alert-box.success {
       background: var(--success-soft);
@@ -468,7 +483,7 @@
       border: 1px solid rgba(239, 68, 68, 0.3);
     }
 
-    /* LOGIN VIEW */
+    /* LOGIN SCREEN */
     .login-wrapper {
       position: relative;
       z-index: 10;
@@ -480,12 +495,12 @@
     }
 
     .login-card {
-      background: rgba(14, 14, 21, 0.82);
-      backdrop-filter: blur(26px);
-      -webkit-backdrop-filter: blur(26px);
+      background: rgba(13, 16, 26, 0.85);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
       border: 1px solid var(--border-glass);
       width: 100%;
-      max-width: 420px;
+      max-width: 430px;
       padding: 36px 32px;
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-xl);
@@ -502,18 +517,24 @@
       font-size: 10.5px;
       font-family: var(--font-mono);
       color: var(--accent-light);
-      background: rgba(139, 92, 246, 0.12);
-      border: 1px solid rgba(139, 92, 246, 0.25);
-      padding: 3px 8px;
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.28);
+      padding: 3px 9px;
       border-radius: 99px;
     }
 
     .login-card h1 {
       font-family: var(--font-display);
-      font-size: 23px;
+      font-size: 24px;
       font-weight: 700;
       letter-spacing: -0.02em;
-      margin-bottom: 20px;
+      margin-bottom: 6px;
+    }
+
+    .login-subtitle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 22px;
     }
 
     .login-footer-note {
@@ -530,15 +551,15 @@
       position: relative;
       z-index: 5;
       display: grid;
-      grid-template-columns: 264px 370px 1fr;
+      grid-template-columns: 268px 376px 1fr;
       height: 100vh;
       width: 100vw;
     }
 
     .sidebar {
-      background: rgba(10, 10, 15, 0.84);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
+      background: rgba(10, 12, 20, 0.86);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
       border-right: 1px solid var(--border-hairline);
       display: flex;
       flex-direction: column;
@@ -560,8 +581,8 @@
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--accent-light);
-      background: rgba(139, 92, 246, 0.12);
-      border: 1px solid rgba(139, 92, 246, 0.25);
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.26);
       padding: 3px 9px;
       border-radius: 99px;
       overflow: hidden;
@@ -599,7 +620,7 @@
 
     .btn-compose {
       width: 100%;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
       padding: 11px 16px;
       font-size: 14px;
     }
@@ -656,7 +677,8 @@
 
     .nav-link.active .counter-badge {
       background: var(--accent);
-      color: #ffffff;
+      color: #06070b;
+      font-weight: 700;
     }
 
     .sidebar-bottom {
@@ -691,7 +713,7 @@
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 4px;
-      background: rgba(139, 92, 246, 0.2);
+      background: rgba(6, 182, 212, 0.18);
       color: var(--accent-light);
     }
 
@@ -708,7 +730,7 @@
 
     /* MESSAGE LIST */
     .message-list-column {
-      background: rgba(13, 13, 19, 0.65);
+      background: rgba(13, 15, 24, 0.68);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-right: 1px solid var(--border-hairline);
@@ -736,7 +758,7 @@
 
     .column-header h2 {
       font-family: var(--font-display);
-      font-size: 16.5px;
+      font-size: 17px;
       font-weight: 700;
     }
 
@@ -760,7 +782,7 @@
 
     .message-item:hover { background: var(--bg-hover); }
     .message-item.selected {
-      background: rgba(139, 92, 246, 0.13);
+      background: rgba(6, 182, 212, 0.12);
       border-left-color: var(--accent);
     }
 
@@ -785,7 +807,7 @@
     .msg-subject {
       font-size: 13px;
       font-weight: 600;
-      color: #e4e4e7;
+      color: #e2e8f0;
       margin-bottom: 4px;
       white-space: nowrap;
       overflow: hidden;
@@ -809,7 +831,7 @@
 
     /* READER PANE */
     .message-reader-column {
-      background: rgba(8, 8, 12, 0.45);
+      background: rgba(8, 10, 16, 0.45);
       display: flex;
       flex-direction: column;
       height: 100vh;
@@ -873,8 +895,8 @@
       letter-spacing: 0.06em;
       padding: 4px 10px;
       border-radius: 99px;
-      background: rgba(139, 92, 246, 0.16);
-      border: 1px solid rgba(139, 92, 246, 0.35);
+      background: rgba(6, 182, 212, 0.16);
+      border: 1px solid rgba(6, 182, 212, 0.35);
       color: var(--accent-light);
       flex-shrink: 0;
     }
@@ -901,7 +923,7 @@
       padding: 26px;
       font-size: 14.5px;
       line-height: 1.72;
-      color: #e4e4e7;
+      color: #e2e8f0;
       overflow-y: auto;
       flex: 1;
       word-break: break-word;
@@ -911,9 +933,9 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(4, 4, 7, 0.8);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(4, 6, 10, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -922,7 +944,7 @@
     }
 
     .modal-card {
-      background: #101017;
+      background: #0f121d;
       border: 1px solid var(--border-glass);
       width: 100%;
       max-width: 580px;
@@ -934,7 +956,8 @@
       flex-direction: column;
     }
 
-    .modal-card.modal-lg { max-width: 900px; }
+    .modal-card.modal-sm { max-width: 440px; }
+    .modal-card.modal-lg { max-width: 980px; }
 
     .modal-header {
       padding: 18px 24px;
@@ -945,10 +968,41 @@
       background: rgba(255, 255, 255, 0.02);
     }
 
-    .modal-header h3 { font-family: var(--font-display); font-size: 16.5px; font-weight: 700; }
+    .modal-header h3 { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
     .modal-subtitle { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
     .modal-body { padding: 22px 24px; overflow-y: auto; }
     .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+
+    /* TABS FOR HR & AUDIT LOGS */
+    .modal-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 24px 0;
+      border-bottom: 1px solid var(--border-hairline);
+      background: rgba(255, 255, 255, 0.01);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-secondary);
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active {
+      color: var(--accent-light);
+      border-bottom-color: var(--accent);
+    }
 
     .domain-manager-box {
       background: rgba(255, 255, 255, 0.025);
@@ -974,7 +1028,7 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(8, 8, 12, 0.85);
+      background: rgba(8, 10, 16, 0.85);
       border: 1px solid var(--border-hairline);
       padding: 5px 10px;
       border-radius: 8px;
@@ -983,7 +1037,7 @@
 
     .hr-form-grid {
       display: grid;
-      grid-template-columns: 1.3fr 1.7fr 1fr 0.9fr 1fr auto;
+      grid-template-columns: 1.2fr 1.6fr 1fr 0.9fr 1fr auto;
       gap: 10px;
       background: rgba(255, 255, 255, 0.025);
       padding: 16px;
@@ -999,7 +1053,7 @@
     }
 
     .domain-select-suffix {
-      background: rgba(139, 92, 246, 0.15);
+      background: rgba(6, 182, 212, 0.15);
       border: 1px solid var(--border-hairline);
       border-left: none;
       padding: 10px 8px;
@@ -1023,7 +1077,7 @@
       background: rgba(255, 255, 255, 0.03);
       text-align: left;
       padding: 11px 14px;
-      font-size: 11.5px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--text-muted);
@@ -1032,6 +1086,7 @@
     .hr-table td {
       padding: 12px 14px;
       border-bottom: 1px solid var(--border-hairline);
+      vertical-align: middle;
     }
     .hr-table tr:last-child td { border-bottom: none; }
 
@@ -1047,6 +1102,17 @@
       color: #6ee7b7;
     }
 
+    .status-badge-pending {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--warning-soft);
+      color: #fcd34d;
+      margin-left: 4px;
+    }
+
     .status-badge-terminated {
       display: inline-block;
       font-size: 11px;
@@ -1055,6 +1121,30 @@
       border-radius: 99px;
       background: var(--danger-soft);
       color: #fca5a5;
+    }
+
+    .audit-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(6, 182, 212, 0.14);
+      color: var(--accent-light);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+
+    .audit-badge.sent {
+      background: var(--purple-soft);
+      color: #c4b5fd;
+      border-color: rgba(139, 92, 246, 0.35);
+    }
+
+    .audit-badge.security {
+      background: var(--warning-soft);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
     }
 
     .toast-container {
@@ -1095,7 +1185,7 @@
     }
 
     .toast {
-      background: rgba(16, 16, 24, 0.96);
+      background: rgba(15, 18, 29, 0.96);
       border: 1px solid var(--border-accent);
       color: #ffffff;
       padding: 11px 16px;
@@ -1174,7 +1264,7 @@
           <div id="login-logo-wrap" class="brand-icon-wrap">
             <svg id="login-default-svg" width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M18 16H37C43.6 16 49 21.4 49 28C49 33.1 45.8 37.5 41.2 39.2L49 48H38.5L31.7 40H26V48H18V16ZM26 23V33H36.5C39.3 33 41.5 30.8 41.5 28C41.5 25.2 39.3 23 36.5 23H26Z" fill="#FAFAFA"/>
-              <circle cx="46" cy="18" r="4.5" fill="#A78BFA"/>
+              <circle cx="46" cy="18" r="4.5" fill="#22D3EE"/>
             </svg>
             <img id="login-brand-logo" class="brand-custom-img hidden" src="" alt="Brand Logo" />
           </div>
@@ -1183,18 +1273,18 @@
             <span class="brand-pill-tag">MAIL</span>
           </div>
         </div>
-        <span class="apps-script-badge">BETA</span>
+        <span class="apps-script-badge">SECURE v2</span>
       </div>
 
-      <h1>Redone Workspace</h1>
+      <h1>Workspace Sign In</h1>
+      <p class="login-subtitle">Sign in with your HR-assigned organizational email address.</p>
 
-      <!-- Hidden status banner so app.js syncs silently without exposing domains -->
       <div id="env-status-banner" class="alert-box info hidden" style="display: none;"></div>
 
       <form id="login-form">
         <div class="form-group">
-          <label for="login-email">Your Assigned Mail Address</label>
-          <input type="email" id="login-email" class="input-field" placeholder="Enter your email address" required autocomplete="email" />
+          <label for="login-email">Assigned Mail Address</label>
+          <input type="email" id="login-email" class="input-field" placeholder="name@domain.com" required autocomplete="email" />
         </div>
 
         <div class="form-group">
@@ -1215,6 +1305,40 @@
     </div>
   </section>
 
+  <!-- 1B. MANDATORY FIRST-LOGIN DEFAULT PASSWORD CHANGE MODAL -->
+  <div id="force-password-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <header class="modal-header">
+        <div>
+          <h3>Security Action Required</h3>
+          <p class="modal-subtitle">Change your HR-assigned default password to continue</p>
+        </div>
+      </header>
+      <form id="force-password-form" class="modal-body">
+        <div class="alert-box warning">
+          <strong>First-Time Login / Password Reset Detected:</strong> For account security, <span id="force-pw-email" style="font-family:var(--font-mono);font-weight:600;"></span> must set a new personal password before accessing the mailbox.
+        </div>
+
+        <div class="form-group">
+          <label for="force-new-password">New Password (min 6 characters)</label>
+          <input type="password" id="force-new-password" class="input-field" placeholder="Enter new strong password" minlength="6" required autocomplete="new-password" />
+        </div>
+
+        <div class="form-group">
+          <label for="force-confirm-password">Confirm New Password</label>
+          <input type="password" id="force-confirm-password" class="input-field" placeholder="Re-enter new password" minlength="6" required autocomplete="new-password" />
+        </div>
+
+        <div id="force-pw-error" class="alert-box error hidden"></div>
+
+        <footer class="modal-footer">
+          <button type="button" id="force-pw-cancel-btn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" id="force-pw-submit-btn" class="btn btn-primary">Update Password &amp; Enter</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
   <!-- 2. MAIN WORKSPACE -->
   <main id="workspace-view" class="workspace hidden">
     <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
@@ -1226,7 +1350,7 @@
           <div id="sidebar-logo-wrap" class="brand-icon-wrap">
             <svg id="sidebar-default-svg" width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M18 16H37C43.6 16 49 21.4 49 28C49 33.1 45.8 37.5 41.2 39.2L49 48H38.5L31.7 40H26V48H18V16ZM26 23V33H36.5C39.3 33 41.5 30.8 41.5 28C41.5 25.2 39.3 23 36.5 23H26Z" fill="#FAFAFA"/>
-              <circle cx="46" cy="18" r="4.5" fill="#A78BFA"/>
+              <circle cx="46" cy="18" r="4.5" fill="#22D3EE"/>
             </svg>
             <img id="sidebar-brand-logo" class="brand-custom-img hidden" src="" alt="Brand Logo" />
           </div>
@@ -1264,9 +1388,9 @@
           <span id="count-all" class="counter-badge">0</span>
         </button>
 
-        <div class="nav-label">ADMINISTRATION</div>
+        <div class="nav-label">GOVERNANCE &amp; HR</div>
         <button id="open-hr-btn" class="nav-link">
-          <span>HR &amp; Domains</span>
+          <span>HR, Domains &amp; Logs</span>
           <span id="count-employees" class="counter-badge">0</span>
         </button>
       </nav>
@@ -1307,7 +1431,7 @@
     <section id="message-reader-column" class="message-reader-column">
       <div id="reader-empty" class="reader-placeholder">
         <svg width="44" height="44" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" opacity="0.45">
-          <rect x="2" y="2" width="60" height="60" rx="16" stroke="#8B5CF6" stroke-width="2"/>
+          <rect x="2" y="2" width="60" height="60" rx="16" stroke="#06B6D4" stroke-width="2"/>
           <path d="M19 17H37.5C44.4 17 50 22.6 50 29.5C50 34.7 46.8 39.2 42.2 41L50 49H39.2L32.4 41.5H27V49H19V17ZM27 24V34.5H37C39.8 34.5 42 32.3 42 29.5C42 26.7 39.8 24.5 37 24.5H27V24Z" fill="#FAFAFA"/>
         </svg>
         <p>Select a message to view its contents.</p>
@@ -1343,7 +1467,7 @@
       <header class="modal-header">
         <div>
           <h3>New Message</h3>
-          <p class="modal-subtitle">Dispatched via domain-matched Resend API secret</p>
+          <p class="modal-subtitle">Every sent message is recorded in the organization audit log</p>
         </div>
         <button id="close-compose-btn" class="btn-icon">&times;</button>
       </header>
@@ -1393,98 +1517,175 @@
     </div>
   </div>
 
-  <!-- 4. HR & SECRET DOMAINS MODAL -->
+  <!-- 4. HR, SECRET DOMAINS & AUDIT LOGS MODAL -->
   <div id="hr-modal" class="modal-backdrop hidden">
     <div class="modal-card modal-lg">
       <header class="modal-header">
         <div>
-          <h3>HR &amp; Secret Domain Management</h3>
-          <p class="modal-subtitle">Domains &amp; Resend API keys synced from Vercel &amp; Google Apps Script Properties</p>
+          <h3>HR Management, Domains &amp; Mail Audit Logs</h3>
+          <p class="modal-subtitle">Assign team accounts, reset passwords with HR Master Key &amp; track all mail activity</p>
         </div>
         <button id="close-hr-btn" class="btn-icon">&times;</button>
       </header>
 
+      <div class="modal-tabs">
+        <button type="button" class="tab-btn active" data-hr-tab="directory">
+          <span>Accounts &amp; Domains</span>
+        </button>
+        <button type="button" id="tab-btn-audit-logs" class="tab-btn hidden" data-hr-tab="logs">
+          <span>Mail &amp; Assignment Audit Logs</span>
+          <span id="count-audit-logs" class="counter-badge">0</span>
+        </button>
+      </div>
+
       <div class="modal-body">
-        <div id="hr-permission-banner" class="alert-box info hidden"></div>
+        <!-- TAB 1: ACCOUNTS & DOMAINS -->
+        <div id="hr-tab-directory">
+          <div id="hr-permission-banner" class="alert-box info hidden"></div>
 
-        <div id="hr-domain-manager" class="domain-manager-box">
-          <div class="domain-manager-header">
-            <h4>Active Secret Domains</h4>
-            <span style="font-size:11.5px;color:var(--text-muted);">Managed in Vercel &amp; Apps Script Secrets</span>
-          </div>
-          <div id="hr-domains-list" class="domain-chips-list"></div>
-        </div>
-
-        <div id="hr-global-footer-box" class="domain-manager-box hidden">
-          <div class="domain-manager-header">
-            <h4>Global Organization Mail Footer (Admin &amp; HR)</h4>
-            <span style="font-size:11.5px;color:var(--accent-light);">Automatically appended to all outgoing team emails</span>
-          </div>
-          <textarea id="hr-global-footer-input" class="input-field" rows="3" style="font-family:var(--font-mono); font-size:12px; margin-bottom:8px;" placeholder="<strong>REDONE Workspace</strong><br><span style='color:#64748b;'>Official Team Communication · pulakchakma.info.mp</span>"></textarea>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-            <div id="hr-global-footer-preview" style="flex:1; min-width:200px; padding:8px 10px; border-radius:8px; border:1px dashed var(--border-hairline); background:rgba(0,0,0,0.16); font-size:12px;"></div>
-            <button type="button" id="save-global-footer-btn" class="btn btn-primary btn-sm">Save Global Footer</button>
-          </div>
-        </div>
-
-        <form id="hr-add-employee-form" class="hr-form-grid">
-          <div class="form-group">
-            <label for="hr-emp-name">Full Name</label>
-            <input type="text" id="hr-emp-name" class="input-field" placeholder="Alex Rivera" required />
+          <div id="hr-domain-manager" class="domain-manager-box">
+            <div class="domain-manager-header">
+              <h4>Active Secret Domains</h4>
+              <span style="font-size:11.5px;color:var(--text-muted);">Managed in Vercel &amp; Apps Script Secrets</span>
+            </div>
+            <div id="hr-domains-list" class="domain-chips-list"></div>
           </div>
 
-          <div class="form-group">
-            <label for="hr-emp-prefix">Email Prefix &amp; Domain</label>
-            <div class="domain-input-group">
-              <input type="text" id="hr-emp-prefix" class="input-field" placeholder="alex" required />
-              <select id="hr-domain-select" class="domain-select-suffix"></select>
+          <div id="hr-global-footer-box" class="domain-manager-box hidden">
+            <div class="domain-manager-header">
+              <h4>Global Organization Mail Footer (Admin &amp; HR)</h4>
+              <span style="font-size:11.5px;color:var(--accent-light);">Automatically appended to all outgoing team emails</span>
+            </div>
+            <textarea id="hr-global-footer-input" class="input-field" rows="3" style="font-family:var(--font-mono); font-size:12px; margin-bottom:8px;" placeholder="<strong>REDONE Workspace</strong><br><span style='color:#64748b;'>Official Team Communication · pulakchakma.info.mp</span>"></textarea>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div id="hr-global-footer-preview" style="flex:1; min-width:200px; padding:8px 10px; border-radius:8px; border:1px dashed var(--border-hairline); background:rgba(0,0,0,0.16); font-size:12px;"></div>
+              <button type="button" id="save-global-footer-btn" class="btn btn-primary btn-sm">Save Global Footer</button>
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="hr-emp-dept">Department</label>
-            <input type="text" id="hr-emp-dept" class="input-field" placeholder="Operations" value="Operations" required />
+          <form id="hr-add-employee-form" class="hr-form-grid">
+            <div class="form-group">
+              <label for="hr-emp-name">Full Name</label>
+              <input type="text" id="hr-emp-name" class="input-field" placeholder="Alex Rivera" required />
+            </div>
+
+            <div class="form-group">
+              <label for="hr-emp-prefix">Email Prefix &amp; Domain</label>
+              <div class="domain-input-group">
+                <input type="text" id="hr-emp-prefix" class="input-field" placeholder="alex" required />
+                <select id="hr-domain-select" class="domain-select-suffix"></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="hr-emp-dept">Department</label>
+              <input type="text" id="hr-emp-dept" class="input-field" placeholder="Operations" value="Operations" required />
+            </div>
+
+            <div class="form-group">
+              <label for="hr-emp-role">Role</label>
+              <select id="hr-emp-role" class="input-field">
+                <option value="employee">Employee</option>
+                <option value="hr">HR Manager</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="hr-emp-pin">Default Password</label>
+              <input type="text" id="hr-emp-pin" class="input-field" placeholder="Initial password" required />
+            </div>
+
+            <div class="form-group">
+              <label>&nbsp;</label>
+              <button type="submit" id="hr-add-btn" class="btn btn-primary btn-block">+ Assign Mail</button>
+            </div>
+          </form>
+
+          <div id="hr-feedback" class="alert-box hidden"></div>
+
+          <div class="table-wrapper">
+            <table class="hr-table">
+              <thead>
+                <tr>
+                  <th>Employee / Admin</th>
+                  <th>Assigned Email ID</th>
+                  <th>Department &amp; Role</th>
+                  <th>Security Status</th>
+                  <th class="text-right">HR Actions</th>
+                </tr>
+              </thead>
+              <tbody id="hr-employee-tbody">
+                <tr><td colspan="5" class="text-center">Loading directory...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 2: AUDIT & MAIL TRACKING LOGS (ADMIN & HR) -->
+        <div id="hr-tab-logs" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <input type="search" id="audit-log-search" class="input-field" style="max-width:340px;" placeholder="Filter logs by actor, email, event, or subject..." />
+            <button type="button" id="refresh-audit-logs-btn" class="btn btn-secondary btn-sm">↻ Refresh Logs</button>
           </div>
 
-          <div class="form-group">
-            <label for="hr-emp-role">Role</label>
-            <select id="hr-emp-role" class="input-field">
-              <option value="employee">Employee</option>
-              <option value="hr">HR Manager</option>
-              <option value="admin">Admin</option>
-            </select>
+          <div class="table-wrapper">
+            <table class="hr-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Event</th>
+                  <th>Performed By (Actor)</th>
+                  <th>Target / Mail Route</th>
+                  <th>Details / Subject</th>
+                </tr>
+              </thead>
+              <tbody id="audit-logs-tbody">
+                <tr><td colspan="5" class="text-center">Loading audit logs...</td></tr>
+              </tbody>
+            </table>
           </div>
-
-          <div class="form-group">
-            <label for="hr-emp-pin">Password</label>
-            <input type="text" id="hr-emp-pin" class="input-field" placeholder="Account password" required />
-          </div>
-
-          <div class="form-group">
-            <label>&nbsp;</label>
-            <button type="submit" id="hr-add-btn" class="btn btn-primary btn-block">+ Create ID</button>
-          </div>
-        </form>
-
-        <div id="hr-feedback" class="alert-box hidden"></div>
-
-        <div class="table-wrapper">
-          <table class="hr-table">
-            <thead>
-              <tr>
-                <th>Employee</th>
-                <th>Assigned Email ID</th>
-                <th>Department &amp; Role</th>
-                <th>Status</th>
-                <th class="text-right">HR Actions</th>
-              </tr>
-            </thead>
-            <tbody id="hr-employee-tbody">
-              <tr><td colspan="5" class="text-center">Loading directory...</td></tr>
-            </tbody>
-          </table>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 5. HR MASTER PASSWORD ACCOUNT RESET MODAL -->
+  <div id="hr-reset-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <header class="modal-header">
+        <div>
+          <h3>HR Master Password Account Reset</h3>
+          <p class="modal-subtitle">Verify HR Master Key to assign a temporary password</p>
+        </div>
+        <button type="button" id="close-hr-reset-btn" class="btn-icon">&times;</button>
+      </header>
+      <form id="hr-reset-form" class="modal-body">
+        <input type="hidden" id="reset-target-id" />
+        <input type="hidden" id="reset-target-email" />
+        <input type="hidden" id="reset-target-name" />
+
+        <div class="alert-box info">
+          Resetting credentials for <strong id="reset-display-user"></strong> (<span id="reset-display-email" style="font-family:var(--font-mono);"></span>). They will be forced to change this password on their next login.
+        </div>
+
+        <div class="form-group">
+          <label for="reset-hr-master-password">HR Master Password (Your HR Login Password)</label>
+          <input type="password" id="reset-hr-master-password" class="input-field" placeholder="Enter your HR login password" required autocomplete="current-password" />
+        </div>
+
+        <div class="form-group">
+          <label for="reset-new-temp-password">New Temporary Password for Account</label>
+          <input type="text" id="reset-new-temp-password" class="input-field" placeholder="Enter new temporary password" minlength="4" required />
+        </div>
+
+        <div id="hr-reset-error" class="alert-box error hidden"></div>
+
+        <footer class="modal-footer">
+          <button type="button" id="cancel-hr-reset-btn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" id="confirm-hr-reset-btn" class="btn btn-primary">Reset Account Password</button>
+        </footer>
+      </form>
     </div>
   </div>
 
@@ -1494,7 +1695,6 @@
   <!-- Ambient Cursor Aura & Mobile Navigation Controller -->
   <script>
     (function () {
-      // Dark / Light Theme Persistence & Switcher
       const savedTheme = localStorage.getItem('redone_theme') || 'dark';
       function applyTheme(theme) {
         const htmlEl = document.documentElement;
