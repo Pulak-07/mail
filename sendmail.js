@@ -491,6 +491,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           if (insertErr) {
             console.error('Supabase messages insert error:', insertErr);
+            window.showToast?.(`DB Mail Save Error: ${insertErr.message}`);
             // Optimistically push into local AppState so Inbox/Sent/All Team Mail update immediately
             rowsToInsert.forEach((row, idx) => {
               window.AppState.messages.unshift({ id: `local_${Date.now()}_${idx}`, ...row });
@@ -747,7 +748,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const feedEl = document.getElementById('chat-messages-feed');
     if (feedEl) feedEl.scrollTop = feedEl.scrollHeight;
 
-    await window.AppState.supabase.from('team_chats').insert([
+    const { error: chatInsertErr } = await window.AppState.supabase.from('team_chats').insert([
       {
         sender_email: user.email_address,
         sender_name: user.employee_name,
@@ -756,5 +757,10 @@ document.addEventListener('DOMContentLoaded', () => {
         is_read: false
       }
     ]);
+
+    if (chatInsertErr) {
+      console.error('Supabase team_chats insert error:', chatInsertErr);
+      window.showToast?.(`DB Chat Error: ${chatInsertErr.message}`);
+    }
   });
 });
