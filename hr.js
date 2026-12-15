@@ -16,10 +16,14 @@
     return Boolean(user && String(user.role || '').toLowerCase() === 'hr');
   }
 
-  function isCurrentUserAdminOrHr() {
+  function isCurrentUserAdmin() {
     const user = window.AppState && window.AppState.currentUser;
-    const role = String(user?.role || '').toLowerCase();
-    return role === 'hr' || role === 'admin';
+    return Boolean(user && String(user.role || '').toLowerCase() === 'admin');
+  }
+
+  // Hierarchy: HR (Top Authority) > Admin > Employee
+  function isCurrentUserHrOrAdmin() {
+    return isCurrentUserHr() || isCurrentUserAdmin();
   }
 
   function safeHtml(str) {
@@ -165,7 +169,7 @@
    * Sync & Render Audit Logs (Mail Assignments, Password Resets, & Sent Emails)
    */
   window.syncAuditLogs = async function () {
-    if (!isCurrentUserAdminOrHr()) return;
+    if (!isCurrentUserHrOrAdmin()) return;
 
     try {
       if (window.AppState?.supabase) {
@@ -402,7 +406,7 @@
       }
 
       if (String(hrRecord.role || '').toLowerCase() !== 'hr' || hrRecord.is_active === false) {
-        throw new Error('Unauthorized: Active HR privileges required.');
+        throw new Error('Unauthorized: Primary HR privileges required.');
       }
 
       if (String(hrRecord.password || '').trim() !== hrMasterPw) {
@@ -602,7 +606,7 @@
     if (openHrBtn && hrModal) {
       openHrBtn.addEventListener('click', async () => {
         const isHr = isCurrentUserHr();
-        const canViewLogs = isCurrentUserAdminOrHr();
+        const isHrOrAdmin = isCurrentUserHrOrAdmin();
 
         if (addForm) {
           addForm.style.display = isHr ? 'grid' : 'none';
@@ -610,16 +614,16 @@
 
         const auditTabBtn = document.getElementById('tab-btn-audit-logs');
         if (auditTabBtn) {
-          auditTabBtn.classList.toggle('hidden', !canViewLogs);
+          auditTabBtn.classList.toggle('hidden', !isHrOrAdmin);
         }
 
         const footerBox = document.getElementById('hr-global-footer-box');
         const footerInput = document.getElementById('hr-global-footer-input');
         const footerPreview = document.getElementById('hr-global-footer-preview');
         if (footerBox) {
-          footerBox.classList.toggle('hidden', !canViewLogs);
+          footerBox.classList.toggle('hidden', !isHrOrAdmin);
         }
-        if (canViewLogs && footerInput) {
+        if (isHrOrAdmin && footerInput) {
           if (typeof window.syncGlobalFooter === 'function') {
             await window.syncGlobalFooter();
           }
@@ -631,13 +635,13 @@
 
         if (permissionBanner) {
           if (isHr) {
-            permissionBanner.textContent = 'HR Mode Active: Assign new mail IDs, reset passwords with your HR Master Key, and audit all team communications.';
+            permissionBanner.textContent = 'HR Root Authority Active: Full access to assign mail IDs (Admin/Employee/HR), reset any password with HR Master Key, manage global footers, and audit all logs.';
             permissionBanner.className = 'alert-box info';
-          } else if (canViewLogs) {
-            permissionBanner.textContent = 'Admin Mode: View Mail & Assignment Audit Logs and manage the Global Organization Footer. Account creation/resets require HR role.';
+          } else if (isHrOrAdmin) {
+            permissionBanner.textContent = 'Admin Mode (Secondary to HR): View Mail & Assignment Audit Logs and manage the Global Organization Footer. Account creation, resets, and terminations require HR authority.';
             permissionBanner.className = 'alert-box info';
           } else {
-            permissionBanner.textContent = 'Read-Only Directory: Only HR can assign mail IDs or reset passwords.';
+            permissionBanner.textContent = 'Employee Directory (Read-Only): Only HR has authority to assign mail IDs or reset passwords.';
             permissionBanner.className = 'alert-box error';
           }
           permissionBanner.classList.remove('hidden');
@@ -646,7 +650,7 @@
         document.getElementById('hr-feedback')?.classList.add('hidden');
         await window.syncDomains();
         await window.syncEmployees();
-        if (canViewLogs) await window.syncAuditLogs();
+        if (isHrOrAdmin) await window.syncAuditLogs();
         hrModal.classList.remove('hidden');
       });
     }
@@ -663,7 +667,7 @@
 
     if (saveFooterBtn && footerInputEl) {
       saveFooterBtn.addEventListener('click', async () => {
-        if (!isCurrentUserAdminOrHr()) return;
+        if (!isCurrentUserHrOrAdmin()) return;
         const val = footerInputEl.value.trim();
         saveFooterBtn.disabled = true;
         saveFooterBtn.textContent = 'Saving...';
