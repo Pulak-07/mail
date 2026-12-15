@@ -417,26 +417,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (feedback) feedback.classList.add('hidden');
 
       try {
-        const response = await fetch(window.AppState.config.appsScriptUrl, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'sendMail',
-            from: fromEmail,
-            fromName: fromName,
-            to: toEmail,
-            subject: subject,
-            html: htmlBody
-          })
-        });
-
-        const result = await response.json();
-
-        if (result.status !== 'success') {
-          throw new Error(result.message || 'Failed to dispatch email via Resend');
-        }
-
-        // Record outbound message in Supabase if Apps Script did not already insert it,
-        // and deliver an instant inbound copy if recipient is a teammate / workspace domain
         const recipientLower = toEmail.toLowerCase();
         const isInternalRecipient =
           (window.AppState?.employees || []).some(
@@ -446,14 +426,50 @@ document.addEventListener('DOMContentLoaded', () => {
             recipientLower.endsWith(`@${(d.domain_name || '').toLowerCase()}`)
           );
 
+        let relaySucceeded = false;
+        let relayErrorMsg = '';
+
+        if (window.AppState?.config?.appsScriptUrl) {
+          try {
+            const response = await fetch(window.AppState.config.appsScriptUrl, {
+              method: 'POST',
+              body: JSON.stringify({
+                action: 'sendMail',
+                from: fromEmail,
+                fromName: fromName,
+                to: toEmail,
+                subject: subject,
+                html: htmlBody
+              })
+            });
+
+            const result = await response.json();
+            if (result.status === 'success') {
+              relaySucceeded = true;
+            } else {
+              relayErrorMsg = result.message || 'Failed to dispatch email via Resend';
+            }
+          } catch (netErr) {
+            relayErrorMsg = netErr.message || 'Apps Script relay unreachable';
+          }
+        }
+
+        // For external recipients, require external relay success
+        if (!isInternalRecipient && !relaySucceeded) {
+          throw new Error(relayErrorMsg || 'Failed to dispatch external email');
+        }
+
+        // Persist outbound (and internal inbound) messages directly into Supabase `messages`
         if (window.AppState?.supabase) {
+          const nowIso = new Date().toISOString();
           const rowsToInsert = [
             {
               direction: 'outbound',
               sender: fromEmail,
               recipient: toEmail,
               subject: subject,
-              body_html: htmlBody
+              body_html: htmlBody,
+              created_at: nowIso
             }
           ];
 
@@ -463,11 +479,27 @@ document.addEventListener('DOMContentLoaded', () => {
               sender: fromEmail,
               recipient: toEmail,
               subject: subject,
-              body_html: htmlBody
+              body_html: htmlBody,
+              created_at: nowIso
             });
           }
 
-          await window.AppState.supabase.from('messages').insert(rowsToInsert);
+          const { data: insertedRows, error: insertErr } = await window.AppState.supabase
+            .from('messages')
+            .insert(rowsToInsert)
+            .select();
+
+          if (insertErr) {
+            console.error('Supabase messages insert error:', insertErr);
+            // Optimistically push into local AppState so Inbox/Sent/All Team Mail update immediately
+            rowsToInsert.forEach((row, idx) => {
+              window.AppState.messages.unshift({ id: `local_${Date.now()}_${idx}`, ...row });
+            });
+            window.renderMessageList?.();
+          } else if (Array.isArray(insertedRows) && insertedRows.length > 0) {
+            window.AppState.messages = [...insertedRows, ...(window.AppState.messages || [])];
+            window.renderMessageList?.();
+          }
         }
 
         if (draftId) {
