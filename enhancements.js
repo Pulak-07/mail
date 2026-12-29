@@ -142,6 +142,23 @@
 
     function saveAtt(data) {
       localStorage.setItem(getAttKey(), JSON.stringify(data));
+      const sb = getSbClient();
+      if (sb) {
+        const email = getUserEmail();
+        const work_date = new Date().toISOString().slice(0, 10);
+        sb.from('office_attendance')
+          .upsert(
+            {
+              email,
+              work_date,
+              status: data.status,
+              check_in: data.checkIn,
+              check_out: data.checkOut
+            },
+            { onConflict: 'email,work_date' }
+          )
+          .catch(() => {});
+      }
     }
 
     function fmtTime(iso) {
@@ -184,6 +201,30 @@
           data.status = 'in';
           if (!data.checkIn) data.checkIn = now;
           data.checkOut = null;
+
+          // Auto-prepare Delay Office mail once per day if clocked in after 09:30
+          const cutoff = (window.OFFICE_START_TIME || '09:30').split(':').map(Number);
+          const d = new Date(now);
+          const isLate = d.getHours() > cutoff[0] || (d.getHours() === cutoff[0] && d.getMinutes() > cutoff[1]);
+          const email = getUserEmail();
+          const today = d.toISOString().slice(0, 10);
+          const delayKey = 'redone_delay_mail_sent_' + email + '_' + today;
+          if (isLate && !localStorage.getItem(delayKey)) {
+            localStorage.setItem(delayKey, '1');
+            document.getElementById('compose-btn')?.click();
+            setTimeout(() => {
+              const toEl = document.getElementById('compose-to');
+              const subjEl = document.getElementById('compose-subject');
+              const bodyEl = document.getElementById('compose-body');
+              if (toEl) toEl.value = ROOT_ADMIN_EMAIL;
+              if (subjEl) subjEl.value = `Late Office Check-In Notice (${today})`;
+              const msg = `Hello HR,\n\nI clocked in late today (${today}) at ${fmtTime(now)}.\n\nRegards,\n${email}`;
+              if (bodyEl) {
+                if (bodyEl.isContentEditable) bodyEl.innerText = msg;
+                else bodyEl.value = msg;
+              }
+            }, 80);
+          }
         }
         saveAtt(data);
         renderAtt();
@@ -239,12 +280,26 @@
         const roleEl = document.getElementById('current-user-role');
         if (roleEl) roleEl.textContent = 'Root Admin';
       }
+      const hrAttBtn = document.getElementById('open-hr-attendance-btn');
+      if (hrAttBtn) {
+        if (isRootOrHr()) hrAttBtn.classList.remove('hidden');
+        else hrAttBtn.classList.add('hidden');
+      }
     }
     applyRootPower();
     const userEmailEl = document.getElementById('current-user-email');
     if (userEmailEl) {
       new MutationObserver(() => {
         applyRootPower();
+        const email = getUserEmail();
+        if (email && email !== 'user@domain.com' && typeof loadAtt === 'function' && typeof saveAtt === 'function') {
+          const att = loadAtt();
+          if (att.status === 'out' && !att.checkIn) {
+            att.status = 'in';
+            att.checkIn = new Date().toISOString();
+            saveAtt(att);
+          }
+        }
         if (typeof renderAtt === 'function') renderAtt();
       }).observe(userEmailEl, { childList: true, characterData: true, subtree: true });
     }
@@ -441,11 +496,139 @@
       if (typeof loadHrApprovals === 'function') loadHrApprovals();
     });
 
+    async function loadHrAttendance() {
+      const section = document.getElementById('hr-attendance-section');
+      const listEl = document.getElementById('hr-attendance-list');
+      if (!section || !listEl) return;
+      if (!isRootOrHr()) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+      const sb = getSbClient();
+      let rows = [];
+      if (sb) {
+        try {
+          const { data, error } = await sb
+            .from('office_attendance')
+            .select('*')
+            .order('work_date', { ascending: false })
+            .limit(40);
+          if (!error && Array.isArray(data)) rows = data;
+        } catch (_) {}
+      }
+      if (!rows.length) {
+        listEl.innerHTML = '<div style="color:var(--text-muted);">No attendance records found.</div>';
+        return;
+      }
+
+      const fDate = document.getElementById('hr-att-filter-date')?.value || '';
+      const fFrom = document.getElementById('hr-att-filter-from')?.value || '';
+      const fTo = document.getElementById('hr-att-filter-to')?.value || '';
+
+      const filtered = rows.filter((r) => {
+        if (fDate && r.work_date !== fDate) return false;
+        if ((fFrom || fTo) && r.check_in) {
+          const d = new Date(r.check_in);
+          const hhmm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+          if (fFrom && hhmm < fFrom) return false;
+          if (fTo && hhmm > fTo) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<div style="color:var(--text-muted);">No check-in records match the selected date/time.</div>';
+        window._lastFilteredAttendance = [];
+        return;
+      }
+
+      const sortMode = document.getElementById('hr-att-sort')?.value || 'date_desc';
+      filtered.sort((a, b) => {
+        if (sortMode === 'date_asc') return (a.work_date || '').localeCompare(b.work_date || '');
+        if (sortMode === 'email_asc') return (a.email || '').localeCompare(b.email || '');
+        if (sortMode === 'checkin_asc') return (a.check_in || '').localeCompare(b.check_in || '');
+        return (b.work_date || '').localeCompare(a.work_date || '');
+      });
+      window._lastFilteredAttendance = filtered;
+
+      listEl.innerHTML = filtered
+        .map(
+          (r) =>
+            `<div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-hairline);background:rgba(0,0,0,0.25);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-weight:600;color:var(--text-primary);">${r.email}</div>
+                <div style="color:var(--text-muted);font-size:11px;">${r.work_date} · In: ${fmtTime(r.check_in)} · Out: ${fmtTime(r.check_out)}</div>
+              </div>
+              <span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;background:${r.status === 'in' ? 'rgba(16,185,129,0.16)' : 'rgba(100,116,139,0.2)'};color:${r.status === 'in' ? '#10b981' : 'var(--text-secondary)'};">${r.status === 'in' ? 'Checked In' : 'Checked Out'}</span>
+            </div>`
+        )
+        .join('');
+    }
+
+    document.getElementById('hr-att-sort')?.addEventListener('change', loadHrAttendance);
+    document.getElementById('hr-att-print-btn')?.addEventListener('click', () => {
+      const rows = window._lastFilteredAttendance || [];
+      const win = window.open('', '_blank', 'width=900,height=650');
+      if (!win) return;
+      const tableRows = rows
+        .map(
+          (r) =>
+            `<tr><td>${r.email}</td><td>${r.work_date || ''}</td><td>${fmtTime(r.check_in)}</td><td>${fmtTime(r.check_out)}</td><td>${r.status === 'in' ? 'Checked In' : 'Checked Out'}</td></tr>`
+        )
+        .join('');
+      win.document.write(`<!DOCTYPE html><html><head><title>REDONE Attendance Report</title>
+        <style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h1{margin:0;font-size:22px;letter-spacing:1px}.sub{color:#555;font-size:12px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccc;padding:8px 10px;text-align:left}th{background:#f4f4f5}</style>
+        </head><body>
+        <h1>REDONE — Official Attendance Report</h1>
+        <div class="sub">Generated: ${new Date().toLocaleString()}</div>
+        <table><thead><tr><th>Employee</th><th>Date</th><th>Check In</th><th>Check Out</th><th>Status</th></tr></thead>
+        <tbody>${tableRows || '<tr><td colspan="5">No records</td></tr>'}</tbody></table>
+        <script>window.onload=function(){window.print();}</script>
+        </body></html>`);
+      win.document.close();
+    });
+
+    document.getElementById('hr-att-filter-btn')?.addEventListener('click', loadHrAttendance);
+    document.getElementById('hr-att-filter-reset')?.addEventListener('click', () => {
+      const d = document.getElementById('hr-att-filter-date');
+      const f = document.getElementById('hr-att-filter-from');
+      const t = document.getElementById('hr-att-filter-to');
+      if (d) d.value = '';
+      if (f) f.value = '';
+      if (t) t.value = '';
+      loadHrAttendance();
+    });
+
+    function shiftAttDate(days) {
+      const dateInput = document.getElementById('hr-att-filter-date');
+      const base = dateInput?.value ? new Date(dateInput.value + 'T00:00:00') : new Date();
+      base.setDate(base.getDate() + days);
+      if (dateInput) dateInput.value = base.toISOString().slice(0, 10);
+      loadHrAttendance();
+    }
+
+    document.getElementById('hr-att-prev-day')?.addEventListener('click', () => shiftAttDate(-1));
+    document.getElementById('hr-att-next-day')?.addEventListener('click', () => shiftAttDate(1));
+
+    document.getElementById('open-hr-attendance-btn')?.addEventListener('click', () => {
+      if (!isRootOrHr()) return;
+      if (leaveStatus) leaveStatus.classList.add('hidden');
+      const dateInput = document.getElementById('hr-att-filter-date');
+      if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
+      leaveModal?.classList.remove('hidden');
+      loadLeaves();
+      loadHrApprovals();
+      loadHrAttendance();
+      document.getElementById('hr-attendance-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
     openLeaveBtn?.addEventListener('click', () => {
       if (leaveStatus) leaveStatus.classList.add('hidden');
       leaveModal?.classList.remove('hidden');
       loadLeaves();
       loadHrApprovals();
+      loadHrAttendance();
     });
     closeLeaveBtn?.addEventListener('click', () => leaveModal?.classList.add('hidden'));
     cancelLeaveBtn?.addEventListener('click', () => leaveModal?.classList.add('hidden'));
