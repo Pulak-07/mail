@@ -1,0 +1,432 @@
+/**
+ * REDONE Mail — Enhancements
+ * - Cloudflare Turnstile login verification
+ * - Gmail-like rich HTML signature paste
+ * - User Designation persistence & display
+ * - Edit Mail / Draft quick-load into Compose modal
+ */
+(function () {
+  'use strict';
+
+  // 1. Cloudflare Turnstile callbacks
+  window.onTurnstileSuccess = function (token) {
+    const tokenInput = document.getElementById('turnstile-token');
+    const errBox = document.getElementById('login-error');
+    if (tokenInput) tokenInput.value = token || '';
+    if (errBox && errBox.textContent.includes('human verification')) {
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+    }
+  };
+
+  window.onTurnstileExpired = function () {
+    const tokenInput = document.getElementById('turnstile-token');
+    if (tokenInput) tokenInput.value = '';
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // Gate login form on Turnstile token when widget is present
+    const loginForm = document.getElementById('login-form');
+    if (loginForm) {
+      loginForm.addEventListener(
+        'submit',
+        (e) => {
+          const widget = document.getElementById('cf-turnstile-login');
+          const tokenInput = document.getElementById('turnstile-token');
+          const errBox = document.getElementById('login-error');
+          if (widget && tokenInput && !tokenInput.value.trim()) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (errBox) {
+              errBox.textContent = 'Please complete the Cloudflare human verification.';
+              errBox.classList.remove('hidden');
+            }
+          }
+        },
+        true
+      );
+    }
+
+    // 2. Gmail-like Rich Signature Paste & Designation
+    const pasteBox = document.getElementById('personal-sig-paste-box');
+    const sigEditor = document.getElementById('personal-sig-editor');
+    const sigPreview = document.getElementById('personal-sig-modal-preview');
+    const designationInput = document.getElementById('personal-designation-input');
+    const userSigForm = document.getElementById('user-sig-form');
+
+    function syncPasteToEditor() {
+      if (!pasteBox || !sigEditor) return;
+      const html = pasteBox.innerHTML.trim();
+      sigEditor.value = html;
+      sigEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      if (sigPreview) sigPreview.innerHTML = html;
+    }
+
+    if (pasteBox) {
+      pasteBox.addEventListener('input', syncPasteToEditor);
+      pasteBox.addEventListener('paste', () => {
+        setTimeout(syncPasteToEditor, 0);
+      });
+    }
+
+    function getActiveEmailKey() {
+      const emailEl = document.getElementById('sidebar-user-email');
+      return (emailEl?.textContent || 'default').trim().toLowerCase();
+    }
+
+    if (designationInput) {
+      const saved = localStorage.getItem('redone_designation_' + getActiveEmailKey());
+      if (saved) designationInput.value = saved;
+    }
+
+    if (userSigForm && designationInput) {
+      userSigForm.addEventListener('submit', () => {
+        const val = designationInput.value.trim();
+        localStorage.setItem('redone_designation_' + getActiveEmailKey(), val);
+      });
+    }
+
+    // 3. Edit Mail button in Message Reader
+    const readerHeader = document.querySelector('#message-reader-column .reader-actions, #reader-actions');
+    if (readerHeader && !document.getElementById('edit-mail-btn')) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.id = 'edit-mail-btn';
+      editBtn.className = 'btn btn-ghost btn-sm';
+      editBtn.textContent = 'Edit';
+      editBtn.title = 'Edit this message in Compose';
+      editBtn.addEventListener('click', () => {
+        const subject = document.getElementById('reader-subject')?.textContent?.trim() || '';
+        const to = document.getElementById('reader-to')?.textContent?.trim() || '';
+        const bodyHtml = document.getElementById('reader-body')?.innerHTML || '';
+
+        const composeBtn = document.getElementById('compose-btn');
+        composeBtn?.click();
+
+        setTimeout(() => {
+          const toInput = document.getElementById('compose-to');
+          const subjInput = document.getElementById('compose-subject');
+          const bodyInput = document.getElementById('compose-body');
+          if (toInput && to) toInput.value = to;
+          if (subjInput && subject) subjInput.value = subject;
+          if (bodyInput) {
+            if (bodyInput.isContentEditable) {
+              bodyInput.innerHTML = bodyHtml;
+            } else {
+              bodyInput.value = document.getElementById('reader-body')?.innerText || '';
+            }
+          }
+        }, 50);
+      });
+      readerHeader.prepend(editBtn);
+    }
+
+    // 4. Office Attendance (Clock In / Clock Out)
+    const attBadge = document.getElementById('attendance-status-badge');
+    const attInfo = document.getElementById('attendance-time-info');
+    const attBtn = document.getElementById('attendance-toggle-btn');
+
+    function getAttKey() {
+      const emailEl = document.getElementById('current-user-email');
+      const email = (emailEl?.textContent || 'default').trim().toLowerCase();
+      const today = new Date().toISOString().slice(0, 10);
+      return 'redone_attendance_' + email + '_' + today;
+    }
+
+    function loadAtt() {
+      try {
+        return JSON.parse(localStorage.getItem(getAttKey()) || 'null') || { status: 'out', checkIn: null, checkOut: null };
+      } catch {
+        return { status: 'out', checkIn: null, checkOut: null };
+      }
+    }
+
+    function saveAtt(data) {
+      localStorage.setItem(getAttKey(), JSON.stringify(data));
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return '--:--';
+      return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderAtt() {
+      if (!attBadge || !attInfo || !attBtn) return;
+      const data = loadAtt();
+      if (data.status === 'in') {
+        attBadge.textContent = 'Checked In';
+        attBadge.style.background = 'rgba(16, 185, 129, 0.16)';
+        attBadge.style.color = '#10b981';
+        attInfo.textContent = 'In: ' + fmtTime(data.checkIn) + (data.checkOut ? ' · Last Out: ' + fmtTime(data.checkOut) : '');
+        attBtn.textContent = 'Clock Out';
+        attBtn.classList.remove('btn-primary');
+        attBtn.classList.add('btn-ghost');
+      } else {
+        attBadge.textContent = 'Checked Out';
+        attBadge.style.background = 'rgba(100, 116, 139, 0.2)';
+        attBadge.style.color = 'var(--text-secondary)';
+        attInfo.textContent = data.checkIn
+          ? 'In: ' + fmtTime(data.checkIn) + ' · Out: ' + fmtTime(data.checkOut)
+          : 'Not clocked in today';
+        attBtn.textContent = 'Clock In';
+        attBtn.classList.remove('btn-ghost');
+        attBtn.classList.add('btn-primary');
+      }
+    }
+
+    if (attBtn) {
+      attBtn.addEventListener('click', () => {
+        const data = loadAtt();
+        const now = new Date().toISOString();
+        if (data.status === 'in') {
+          data.status = 'out';
+          data.checkOut = now;
+        } else {
+          data.status = 'in';
+          if (!data.checkIn) data.checkIn = now;
+          data.checkOut = null;
+        }
+        saveAtt(data);
+        renderAtt();
+      });
+      renderAtt();
+    }
+
+    // Auto clock-out on logout button click
+    const logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        const data = loadAtt();
+        if (data.status === 'in') {
+          data.status = 'out';
+          data.checkOut = new Date().toISOString();
+          saveAtt(data);
+        }
+      });
+    }
+
+    // Helper: get Supabase client if initialized by app.js
+    function getSbClient() {
+      if (window.supabaseClient) return window.supabaseClient;
+      if (window.sb) return window.sb;
+      if (window.supabase && window.APP_CONFIG?.supabaseUrl && window.APP_CONFIG?.supabaseAnonKey) {
+        window._enhSb = window._enhSb || window.supabase.createClient(window.APP_CONFIG.supabaseUrl, window.APP_CONFIG.supabaseAnonKey);
+        return window._enhSb;
+      }
+      return null;
+    }
+
+    function getUserEmail() {
+      return (document.getElementById('current-user-email')?.textContent || 'user@domain.com').trim().toLowerCase();
+    }
+
+    // 5. Profile System
+    const profileModal = document.getElementById('profile-modal');
+    const openProfileBtn = document.getElementById('open-profile-btn');
+    const closeProfileBtn = document.getElementById('close-profile-btn');
+    const cancelProfileBtn = document.getElementById('cancel-profile-btn');
+    const profileForm = document.getElementById('profile-form');
+    const profileStatus = document.getElementById('profile-status-msg');
+
+    function openProfileModal() {
+      const email = getUserEmail();
+      const emailInput = document.getElementById('profile-email-display');
+      const nameInput = document.getElementById('profile-name-input');
+      const desigInput = document.getElementById('profile-designation-input');
+      const deptInput = document.getElementById('profile-department-input');
+      const phoneInput = document.getElementById('profile-phone-input');
+
+      if (emailInput) emailInput.value = email;
+      const saved = JSON.parse(localStorage.getItem('redone_profile_' + email) || 'null') || {};
+      if (nameInput) nameInput.value = saved.full_name || document.getElementById('current-user-name')?.textContent || '';
+      if (desigInput) desigInput.value = saved.designation || localStorage.getItem('redone_designation_' + email) || '';
+      if (deptInput) deptInput.value = saved.department || '';
+      if (phoneInput) phoneInput.value = saved.phone || '';
+      if (profileStatus) profileStatus.classList.add('hidden');
+      profileModal?.classList.remove('hidden');
+    }
+
+    openProfileBtn?.addEventListener('click', openProfileModal);
+    closeProfileBtn?.addEventListener('click', () => profileModal?.classList.add('hidden'));
+    cancelProfileBtn?.addEventListener('click', () => profileModal?.classList.add('hidden'));
+
+    profileForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = getUserEmail();
+      const payload = {
+        email,
+        full_name: document.getElementById('profile-name-input')?.value.trim() || '',
+        designation: document.getElementById('profile-designation-input')?.value.trim() || '',
+        department: document.getElementById('profile-department-input')?.value.trim() || '',
+        phone: document.getElementById('profile-phone-input')?.value.trim() || '',
+        updated_at: new Date().toISOString()
+      };
+
+      localStorage.setItem('redone_profile_' + email, JSON.stringify(payload));
+      localStorage.setItem('redone_designation_' + email, payload.designation);
+      const nameEl = document.getElementById('current-user-name');
+      if (nameEl && payload.full_name) nameEl.textContent = payload.full_name;
+
+      const sb = getSbClient();
+      if (sb) {
+        try {
+          await sb.from('profiles').upsert(payload, { onConflict: 'email' });
+        } catch (_) {}
+      }
+
+      if (profileStatus) {
+        profileStatus.textContent = 'Profile saved successfully.';
+        profileStatus.classList.remove('hidden');
+      }
+      setTimeout(() => profileModal?.classList.add('hidden'), 700);
+    });
+
+    // 6. Leave System (Saved in Supabase + localStorage cache)
+    const leaveModal = document.getElementById('leave-modal');
+    const openLeaveBtn = document.getElementById('open-leave-btn');
+    const closeLeaveBtn = document.getElementById('close-leave-btn');
+    const cancelLeaveBtn = document.getElementById('cancel-leave-btn');
+    const leaveForm = document.getElementById('leave-form');
+    const leaveStatus = document.getElementById('leave-status-msg');
+    const leaveList = document.getElementById('leave-history-list');
+
+    function renderLeaveList(items) {
+      if (!leaveList) return;
+      if (!items || !items.length) {
+        leaveList.innerHTML = '<div style="color:var(--text-muted);">No leave requests yet.</div>';
+        return;
+      }
+      leaveList.innerHTML = items
+        .map(
+          (item) =>
+            `<div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-hairline);background:rgba(0,0,0,0.2);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-weight:600;color:var(--text-primary);">${item.leave_type} (${item.start_date} → ${item.end_date})</div>
+                <div style="color:var(--text-muted);font-size:11px;">${item.reason || ''}</div>
+              </div>
+              <span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,0.16);color:#f59e0b;">${item.status || 'Pending'}</span>
+            </div>`
+        )
+        .join('');
+    }
+
+    async function loadLeaves() {
+      const email = getUserEmail();
+      const cacheKey = 'redone_leaves_' + email;
+      let items = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      const sb = getSbClient();
+      if (sb) {
+        try {
+          const { data, error } = await sb
+            .from('leave_requests')
+            .select('*')
+            .eq('email', email)
+            .order('created_at', { ascending: false })
+            .limit(20);
+          if (!error && Array.isArray(data)) {
+            items = data;
+            localStorage.setItem(cacheKey, JSON.stringify(items));
+          }
+        } catch (_) {}
+      }
+      renderLeaveList(items);
+    }
+
+    openLeaveBtn?.addEventListener('click', () => {
+      if (leaveStatus) leaveStatus.classList.add('hidden');
+      leaveModal?.classList.remove('hidden');
+      loadLeaves();
+    });
+    closeLeaveBtn?.addEventListener('click', () => leaveModal?.classList.add('hidden'));
+    cancelLeaveBtn?.addEventListener('click', () => leaveModal?.classList.add('hidden'));
+
+    leaveForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = getUserEmail();
+      const record = {
+        email,
+        leave_type: document.getElementById('leave-type-input')?.value || 'Annual',
+        start_date: document.getElementById('leave-start-input')?.value || '',
+        end_date: document.getElementById('leave-end-input')?.value || '',
+        reason: document.getElementById('leave-reason-input')?.value.trim() || '',
+        status: 'Pending',
+        created_at: new Date().toISOString()
+      };
+
+      const cacheKey = 'redone_leaves_' + email;
+      const existing = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      existing.unshift(record);
+      localStorage.setItem(cacheKey, JSON.stringify(existing));
+
+      const sb = getSbClient();
+      let savedToSb = false;
+      if (sb) {
+        try {
+          const { error } = await sb.from('leave_requests').insert([record]);
+          if (!error) savedToSb = true;
+        } catch (_) {}
+      }
+
+      if (leaveStatus) {
+        leaveStatus.textContent = savedToSb
+          ? 'Leave request submitted and saved to Supabase.'
+          : 'Leave request saved locally (check Supabase leave_requests table).';
+        leaveStatus.classList.remove('hidden');
+      }
+      leaveForm.reset();
+      renderLeaveList(existing);
+    });
+
+    // 7. Compose Attachments Chip List
+    const attInput = document.getElementById('compose-attachments');
+    const attList = document.getElementById('compose-attachment-list');
+    let selectedFiles = [];
+
+    function renderAttachmentChips() {
+      if (!attList) return;
+      attList.innerHTML = selectedFiles
+        .map(
+          (f, idx) =>
+            `<span class="attachment-chip">${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB) <button type="button" data-att-idx="${idx}" title="Remove">&times;</button></span>`
+        )
+        .join('');
+    }
+
+    attInput?.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      selectedFiles = selectedFiles.concat(files);
+      renderAttachmentChips();
+    });
+
+    attList?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-att-idx]');
+      if (!btn) return;
+      const idx = Number(btn.getAttribute('data-att-idx'));
+      selectedFiles.splice(idx, 1);
+      renderAttachmentChips();
+    });
+
+    // 8. Full Screen Preview Toggle
+    const readerCol = document.getElementById('message-reader-column');
+    const readerActions = document.querySelector('#message-reader-column .reader-actions, #reader-actions');
+    if (readerCol && readerActions && !document.getElementById('fullscreen-preview-btn')) {
+      const fsBtn = document.createElement('button');
+      fsBtn.type = 'button';
+      fsBtn.id = 'fullscreen-preview-btn';
+      fsBtn.className = 'btn btn-ghost btn-sm';
+      fsBtn.textContent = 'Full Screen';
+      fsBtn.addEventListener('click', () => {
+        const isFs = readerCol.classList.toggle('fullscreen-preview');
+        fsBtn.textContent = isFs ? 'Exit Full Screen' : 'Full Screen';
+      });
+      readerActions.appendChild(fsBtn);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && readerCol.classList.contains('fullscreen-preview')) {
+          readerCol.classList.remove('fullscreen-preview');
+          fsBtn.textContent = 'Full Screen';
+        }
+      });
+    }
+  });
+})();
