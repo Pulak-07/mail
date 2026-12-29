@@ -1957,7 +1957,7 @@
 
   <!-- 3F. HR ATTENDANCE TRACKER MODAL (SEPARATE FROM LEAVE) -->
   <div id="hr-attendance-modal" class="modal-backdrop hidden">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width:860px;width:95%;">
       <header class="modal-header">
         <div>
           <h3>HR Attendance Tracker</h3>
@@ -1967,28 +1967,43 @@
       </header>
       <div class="modal-body">
         <div id="hr-attendance-section" style="padding-top:4px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
-            <span style="font-size:11px;font-weight:600;text-transform:uppercase;color:#10b981;">HR Only — Daily Attendance</span>
-            <div style="display:flex;gap:4px;align-items:center;">
-              <button type="button" id="hr-att-prev-day" class="btn btn-ghost btn-sm" style="font-size:11px;padding:3px 7px;">← Prev Day</button>
-              <button type="button" id="hr-att-next-day" class="btn btn-ghost btn-sm" style="font-size:11px;padding:3px 7px;">Next Day →</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <span style="font-size:12px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#10b981;">HR Only — Daily Attendance</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" id="hr-att-prev-day" class="att-nav-btn">← Prev Day</button>
+              <button type="button" id="hr-att-today-btn" class="att-nav-btn">Today</button>
+              <button type="button" id="hr-att-next-day" class="att-nav-btn">Next Day →</button>
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:1.1fr 0.9fr 0.9fr 1fr auto auto auto;gap:6px;margin-bottom:10px;align-items:center;">
-            <input type="date" id="hr-att-filter-date" class="input-field" style="font-size:11px;padding:5px 7px;" title="Filter by Date" />
-            <input type="time" id="hr-att-filter-from" class="input-field" style="font-size:11px;padding:5px 7px;" title="Check-in From" />
-            <input type="time" id="hr-att-filter-to" class="input-field" style="font-size:11px;padding:5px 7px;" title="Check-in To" />
-            <select id="hr-att-sort" class="input-field" style="font-size:11px;padding:5px 7px;" title="Sort Attendance">
-              <option value="date_desc">Newest First</option>
-              <option value="date_asc">Oldest First</option>
-              <option value="email_asc">Email A–Z</option>
-              <option value="checkin_asc">Earliest Check-In</option>
-            </select>
-            <button type="button" id="hr-att-filter-btn" class="btn btn-primary btn-sm" style="font-size:11px;padding:5px 8px;">Check</button>
-            <button type="button" id="hr-att-filter-reset" class="btn btn-ghost btn-sm" style="font-size:11px;padding:5px 8px;">Reset</button>
-            <button type="button" id="hr-att-print-btn" class="btn btn-ghost btn-sm" style="font-size:11px;padding:5px 8px;">Print</button>
+          <div class="att-toolbar-grid">
+            <div>
+              <label for="hr-att-filter-date" style="display:block;font-size:10.5px;color:var(--text-muted);margin-bottom:4px;">Date</label>
+              <input type="date" id="hr-att-filter-date" class="input-field" style="width:100%;font-size:12px;padding:6px 8px;" title="Filter by Date" />
+            </div>
+            <div>
+              <label for="hr-att-filter-from" style="display:block;font-size:10.5px;color:var(--text-muted);margin-bottom:4px;">From Time</label>
+              <input type="time" id="hr-att-filter-from" class="input-field" style="width:100%;font-size:12px;padding:6px 8px;" title="Check-in From" />
+            </div>
+            <div>
+              <label for="hr-att-filter-to" style="display:block;font-size:10.5px;color:var(--text-muted);margin-bottom:4px;">To Time</label>
+              <input type="time" id="hr-att-filter-to" class="input-field" style="width:100%;font-size:12px;padding:6px 8px;" title="Check-in To" />
+            </div>
+            <div>
+              <label for="hr-att-sort" style="display:block;font-size:10.5px;color:var(--text-muted);margin-bottom:4px;">Sort By</label>
+              <select id="hr-att-sort" class="input-field" style="width:100%;font-size:12px;padding:6px 8px;" title="Sort Attendance">
+                <option value="date_desc">Newest First</option>
+                <option value="date_asc">Oldest First</option>
+                <option value="email_asc">Email A–Z</option>
+                <option value="checkin_asc">Earliest Check-In</option>
+              </select>
+            </div>
           </div>
-          <div id="hr-attendance-list" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
+          <div class="att-actions-row">
+            <button type="button" id="hr-att-filter-btn" class="btn btn-primary btn-sm" style="font-size:12px;padding:6px 14px;">Check</button>
+            <button type="button" id="hr-att-filter-reset" class="att-nav-btn">Reset</button>
+            <button type="button" id="hr-att-print-btn" class="att-nav-btn">Print Report</button>
+          </div>
+          <div id="hr-attendance-list" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;font-size:12.5px;"></div>
         </div>
         <footer class="modal-footer" style="margin-top:12px;">
           <button type="button" id="cancel-hr-att-btn" class="btn btn-ghost">Close</button>

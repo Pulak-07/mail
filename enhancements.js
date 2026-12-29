@@ -193,8 +193,8 @@
         attBadge.style.color = '#10b981';
         attInfo.textContent = 'In: ' + fmtTime(data.checkIn) + (data.checkOut ? ' · Last Out: ' + fmtTime(data.checkOut) : '');
         attBtn.textContent = 'Clock Out';
-        attBtn.classList.remove('btn-primary');
-        attBtn.classList.add('btn-ghost');
+        attBtn.classList.remove('btn-primary', 'is-clocked-out');
+        attBtn.classList.add('is-clocked-in');
       } else {
         attBadge.textContent = 'Checked Out';
         attBadge.style.background = 'rgba(100, 116, 139, 0.2)';
@@ -203,8 +203,8 @@
           ? 'In: ' + fmtTime(data.checkIn) + ' · Out: ' + fmtTime(data.checkOut)
           : 'Not clocked in today';
         attBtn.textContent = 'Clock In';
-        attBtn.classList.remove('btn-ghost');
-        attBtn.classList.add('btn-primary');
+        attBtn.classList.remove('btn-ghost', 'is-clocked-in');
+        attBtn.classList.add('btn-primary', 'is-clocked-out');
       }
     }
 
@@ -562,6 +562,23 @@
           } catch (_) {}
         }
       }
+      // Always include current user's own today record from loadAtt() if clocked in
+      const myEmail = getUserEmail();
+      const myToday = getLocalDateStr();
+      const myAtt = loadAtt();
+      if (myEmail && myEmail !== 'user@domain.com' && (myAtt.checkIn || myAtt.checkOut)) {
+        const myKey = `${myEmail}__${myToday}`;
+        if (!mergedMap.has(myKey)) {
+          mergedMap.set(myKey, {
+            email: myEmail,
+            work_date: myToday,
+            status: myAtt.status || 'out',
+            check_in: myAtt.checkIn || null,
+            check_out: myAtt.checkOut || null
+          });
+        }
+      }
+
       rows = Array.from(mergedMap.values());
 
       if (!rows.length) {
@@ -657,6 +674,11 @@
     }
 
     document.getElementById('hr-att-prev-day')?.addEventListener('click', () => shiftAttDate(-1));
+    document.getElementById('hr-att-today-btn')?.addEventListener('click', () => {
+      const dateInput = document.getElementById('hr-att-filter-date');
+      if (dateInput) dateInput.value = getLocalDateStr();
+      loadHrAttendance();
+    });
     document.getElementById('hr-att-next-day')?.addEventListener('click', () => shiftAttDate(1));
 
     const hrAttModal = document.getElementById('hr-attendance-modal');
