@@ -125,11 +125,24 @@
     const attInfo = document.getElementById('attendance-time-info');
     const attBtn = document.getElementById('attendance-toggle-btn');
 
+    // Local YYYY-MM-DD helper (avoids UTC+6 off-by-one day bugs)
+    function getLocalDateStr(dateObj) {
+      const d = dateObj || new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getUserEmail() {
+      const fromState = window.AppState?.currentUser?.email_address || window.AppState?.currentUser?.email;
+      if (fromState) return String(fromState).trim().toLowerCase();
+      return (document.getElementById('current-user-email')?.textContent || 'user@domain.com').trim().toLowerCase();
+    }
+
     function getAttKey() {
-      const emailEl = document.getElementById('current-user-email');
-      const email = (emailEl?.textContent || 'default').trim().toLowerCase();
-      const today = new Date().toISOString().slice(0, 10);
-      return 'redone_attendance_' + email + '_' + today;
+      const email = getUserEmail();
+      return 'redone_attendance_' + email + '_' + getLocalDateStr();
     }
 
     function loadAtt() {
@@ -140,13 +153,16 @@
       }
     }
 
-    function saveAtt(data) {
+    async function saveAtt(data) {
       localStorage.setItem(getAttKey(), JSON.stringify(data));
       const sb = getSbClient();
-      if (sb) {
-        const email = getUserEmail();
-        const work_date = new Date().toISOString().slice(0, 10);
-        sb.from('office_attendance')
+      if (!sb) return;
+      const email = getUserEmail();
+      if (!email || email === 'user@domain.com') return;
+      const work_date = getLocalDateStr();
+      try {
+        const { error } = await sb
+          .from('office_attendance')
           .upsert(
             {
               email,
@@ -156,8 +172,10 @@
               check_out: data.checkOut
             },
             { onConflict: 'email,work_date' }
-          )
-          .catch(() => {});
+          );
+        if (error) console.warn('Supabase office_attendance upsert warning:', error.message);
+      } catch (err) {
+        console.warn('Supabase office_attendance upsert error:', err);
       }
     }
 
@@ -207,7 +225,7 @@
           const d = new Date(now);
           const isLate = d.getHours() > cutoff[0] || (d.getHours() === cutoff[0] && d.getMinutes() > cutoff[1]);
           const email = getUserEmail();
-          const today = d.toISOString().slice(0, 10);
+          const today = getLocalDateStr(d);
           const delayKey = 'redone_delay_mail_sent_' + email + '_' + today;
           if (isLate && !localStorage.getItem(delayKey)) {
             localStorage.setItem(delayKey, '1');
@@ -259,16 +277,14 @@
       return null;
     }
 
-    function getUserEmail() {
-      return (document.getElementById('current-user-email')?.textContent || 'user@domain.com').trim().toLowerCase();
-    }
-
     const ROOT_ADMIN_EMAIL = 'pulakchakma336@gmail.com';
     window.ROOT_ADMIN_EMAIL = ROOT_ADMIN_EMAIL;
 
     function isRootOrHr() {
       const email = getUserEmail();
       if (email === ROOT_ADMIN_EMAIL) return true;
+      const stateRole = String(window.AppState?.currentUser?.role || '').trim().toLowerCase();
+      if (stateRole === 'hr' || stateRole === 'admin' || stateRole === 'root' || stateRole === 'root admin') return true;
       const role = (document.getElementById('current-user-role')?.textContent || '').trim().toLowerCase();
       return role.includes('hr') || role.includes('admin') || role.includes('root');
     }
@@ -517,8 +533,40 @@
           if (!error && Array.isArray(data)) rows = data;
         } catch (_) {}
       }
+      // Merge Supabase rows + localStorage fallback records (deduplicated by email + work_date)
+      const mergedMap = new Map();
+      rows.forEach((r) => {
+        if (r && r.email && r.work_date) {
+          mergedMap.set(`${String(r.email).toLowerCase()}__${r.work_date}`, r);
+        }
+      });
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('redone_attendance_')) {
+          try {
+            const parts = k.replace('redone_attendance_', '').split('_');
+            const work_date = parts.pop();
+            const email = parts.join('_').toLowerCase();
+            if (!email || email === 'user@domain.com' || email === 'default') continue;
+            const key = `${email}__${work_date}`;
+            if (!mergedMap.has(key)) {
+              const val = JSON.parse(localStorage.getItem(k) || '{}');
+              mergedMap.set(key, {
+                email,
+                work_date,
+                status: val.status || 'out',
+                check_in: val.checkIn || null,
+                check_out: val.checkOut || null
+              });
+            }
+          } catch (_) {}
+        }
+      }
+      rows = Array.from(mergedMap.values());
+
       if (!rows.length) {
         listEl.innerHTML = '<div style="color:var(--text-muted);">No attendance records found.</div>';
+        window._lastFilteredAttendance = [];
         return;
       }
 
@@ -604,23 +652,23 @@
       const dateInput = document.getElementById('hr-att-filter-date');
       const base = dateInput?.value ? new Date(dateInput.value + 'T00:00:00') : new Date();
       base.setDate(base.getDate() + days);
-      if (dateInput) dateInput.value = base.toISOString().slice(0, 10);
+      if (dateInput) dateInput.value = getLocalDateStr(base);
       loadHrAttendance();
     }
 
     document.getElementById('hr-att-prev-day')?.addEventListener('click', () => shiftAttDate(-1));
     document.getElementById('hr-att-next-day')?.addEventListener('click', () => shiftAttDate(1));
 
+    const hrAttModal = document.getElementById('hr-attendance-modal');
+    document.getElementById('close-hr-att-btn')?.addEventListener('click', () => hrAttModal?.classList.add('hidden'));
+    document.getElementById('cancel-hr-att-btn')?.addEventListener('click', () => hrAttModal?.classList.add('hidden'));
+
     document.getElementById('open-hr-attendance-btn')?.addEventListener('click', () => {
       if (!isRootOrHr()) return;
-      if (leaveStatus) leaveStatus.classList.add('hidden');
       const dateInput = document.getElementById('hr-att-filter-date');
-      if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
-      leaveModal?.classList.remove('hidden');
-      loadLeaves();
-      loadHrApprovals();
+      if (dateInput && !dateInput.value) dateInput.value = getLocalDateStr();
+      hrAttModal?.classList.remove('hidden');
       loadHrAttendance();
-      document.getElementById('hr-attendance-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     openLeaveBtn?.addEventListener('click', () => {
@@ -628,7 +676,6 @@
       leaveModal?.classList.remove('hidden');
       loadLeaves();
       loadHrApprovals();
-      loadHrAttendance();
     });
     closeLeaveBtn?.addEventListener('click', () => leaveModal?.classList.add('hidden'));
     cancelLeaveBtn?.addEventListener('click', () => leaveModal?.classList.add('hidden'));
@@ -656,9 +703,13 @@
       let sbErrorMsg = '';
       if (sb) {
         try {
-          const { error } = await sb.from('leave_requests').insert([record]);
+          const { data: inserted, error } = await sb.from('leave_requests').insert([record]).select().single();
           if (!error) {
             savedToSb = true;
+            if (inserted && inserted.id) {
+              existing[0] = inserted;
+              localStorage.setItem(cacheKey, JSON.stringify(existing));
+            }
           } else {
             sbErrorMsg = error.message || JSON.stringify(error);
             console.error('Supabase leave_requests insert failed:', error);
