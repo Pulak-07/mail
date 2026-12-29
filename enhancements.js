@@ -70,8 +70,7 @@
     }
 
     function getActiveEmailKey() {
-      const emailEl = document.getElementById('sidebar-user-email');
-      return (emailEl?.textContent || 'default').trim().toLowerCase();
+      return getUserEmail();
     }
 
     if (designationInput) {
@@ -220,6 +219,33 @@
       return (document.getElementById('current-user-email')?.textContent || 'user@domain.com').trim().toLowerCase();
     }
 
+    const ROOT_ADMIN_EMAIL = 'pulakchakma336@gmail.com';
+    window.ROOT_ADMIN_EMAIL = ROOT_ADMIN_EMAIL;
+
+    function isRootOrHr() {
+      const email = getUserEmail();
+      if (email === ROOT_ADMIN_EMAIL) return true;
+      const role = (document.getElementById('current-user-role')?.textContent || '').trim().toLowerCase();
+      return role.includes('hr') || role.includes('admin') || role.includes('root');
+    }
+
+    function applyRootPower() {
+      if (getUserEmail() === ROOT_ADMIN_EMAIL) {
+        document.getElementById('open-hr-btn')?.classList.remove('hidden');
+        document.getElementById('nav-all-team-mail')?.classList.remove('hidden');
+        const roleEl = document.getElementById('current-user-role');
+        if (roleEl) roleEl.textContent = 'Root Admin';
+      }
+    }
+    applyRootPower();
+    const userEmailEl = document.getElementById('current-user-email');
+    if (userEmailEl) {
+      new MutationObserver(() => {
+        applyRootPower();
+        if (typeof renderAtt === 'function') renderAtt();
+      }).observe(userEmailEl, { childList: true, characterData: true, subtree: true });
+    }
+
     // 5. Profile System
     const profileModal = document.getElementById('profile-modal');
     const openProfileBtn = document.getElementById('open-profile-btn');
@@ -332,10 +358,66 @@
       renderLeaveList(items);
     }
 
+    async function loadHrApprovals() {
+      const section = document.getElementById('hr-leave-approval-section');
+      const listEl = document.getElementById('hr-leave-approval-list');
+      if (!section || !listEl) return;
+      if (!isRootOrHr()) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+      const sb = getSbClient();
+      let items = [];
+      if (sb) {
+        try {
+          const { data, error } = await sb
+            .from('leave_requests')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(30);
+          if (!error && Array.isArray(data)) items = data;
+        } catch (_) {}
+      }
+      if (!items.length) {
+        listEl.innerHTML = '<div style="color:var(--text-muted);">No leave requests found.</div>';
+        return;
+      }
+      listEl.innerHTML = items
+        .map(
+          (item) =>
+            `<div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-hairline);background:rgba(0,0,0,0.25);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-weight:600;color:var(--text-primary);">${item.email} · ${item.leave_type}</div>
+                <div style="color:var(--text-muted);font-size:11px;">${item.start_date} → ${item.end_date} · ${item.status}</div>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <button type="button" class="btn-success-sm" data-leave-id="${item.id}" data-leave-action="Approved">Approve</button>
+                <button type="button" class="btn-danger-sm" data-leave-id="${item.id}" data-leave-action="Rejected">Reject</button>
+              </div>
+            </div>`
+        )
+        .join('');
+    }
+
+    document.getElementById('hr-leave-approval-list')?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-leave-id]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-leave-id');
+      const status = btn.getAttribute('data-leave-action');
+      const sb = getSbClient();
+      if (sb && id) {
+        await sb.from('leave_requests').update({ status }).eq('id', id);
+      }
+      loadHrApprovals();
+      loadLeaves();
+    });
+
     openLeaveBtn?.addEventListener('click', () => {
       if (leaveStatus) leaveStatus.classList.add('hidden');
       leaveModal?.classList.remove('hidden');
       loadLeaves();
+      loadHrApprovals();
     });
     closeLeaveBtn?.addEventListener('click', () => leaveModal?.classList.add('hidden'));
     cancelLeaveBtn?.addEventListener('click', () => leaveModal?.classList.add('hidden'));
@@ -377,7 +459,7 @@
       renderLeaveList(existing);
     });
 
-    // 7. Compose Attachments Chip List
+    // 7. Compose Attachments (Metadata + localStorage + Supabase Storage)
     const attInput = document.getElementById('compose-attachments');
     const attList = document.getElementById('compose-attachment-list');
     let selectedFiles = [];
@@ -392,10 +474,54 @@
         .join('');
     }
 
+    function saveFileToLocalAndSupabase(file) {
+      const email = getUserEmail();
+      const meta = {
+        name: file.name,
+        size: file.size,
+        type: file.type || 'application/octet-stream',
+        lastModified: file.lastModified,
+        savedAt: new Date().toISOString()
+      };
+
+      // Save metadata list to localStorage
+      const metaKey = 'redone_att_meta_' + email;
+      const metaList = JSON.parse(localStorage.getItem(metaKey) || '[]');
+      metaList.unshift(meta);
+      localStorage.setItem(metaKey, JSON.stringify(metaList.slice(0, 50)));
+
+      // Save main file to localStorage (up to 2MB to respect quota)
+      if (file.size <= 2 * 1024 * 1024) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            localStorage.setItem('redone_att_file_' + email + '_' + file.name, reader.result);
+          } catch (_) {}
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // Upload to Supabase Storage ('attachments' bucket)
+      const sb = getSbClient();
+      if (sb && sb.storage) {
+        const path = `${email}/${Date.now()}_${file.name}`;
+        sb.storage.from('attachments').upload(path, file, { upsert: true }).catch(() => {});
+      }
+      return meta;
+    }
+
+    window.getComposeAttachments = function () {
+      return selectedFiles.map((f) => ({ name: f.name, size: f.size, type: f.type }));
+    };
+
     attInput?.addEventListener('change', (e) => {
       const files = Array.from(e.target.files || []);
-      selectedFiles = selectedFiles.concat(files);
+      files.forEach((f) => {
+        selectedFiles.push(f);
+        saveFileToLocalAndSupabase(f);
+      });
       renderAttachmentChips();
+      attInput.value = '';
     });
 
     attList?.addEventListener('click', (e) => {
