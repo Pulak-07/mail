@@ -397,9 +397,11 @@
                 <div style="font-weight:600;color:var(--text-primary);">${item.email} · ${item.leave_type}</div>
                 <div style="color:var(--text-muted);font-size:11px;">${item.start_date} → ${item.end_date} · ${item.status}</div>
               </div>
-              <div style="display:flex;gap:4px;">
-                <button type="button" class="btn-success-sm" data-leave-id="${item.id}" data-leave-action="Approved">Approve</button>
-                <button type="button" class="btn-danger-sm" data-leave-id="${item.id}" data-leave-action="Rejected">Reject</button>
+              <div style="display:flex;gap:4px;align-items:center;">
+                ${(!item.status || item.status === 'Pending')
+                  ? `<button type="button" class="btn-success-sm" data-leave-id="${item.id}" data-leave-action="Approved">Approve</button>
+                     <button type="button" class="btn-danger-sm" data-leave-id="${item.id}" data-leave-action="Rejected">Reject</button>`
+                  : `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);color:${item.status === 'Approved' ? '#10b981' : '#ef4444'};">${item.status}</span>`}
               </div>
             </div>`
         )
