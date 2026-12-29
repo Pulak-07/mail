@@ -204,12 +204,15 @@
       });
     }
 
-    // Helper: get Supabase client if initialized by app.js
+    // Helper: get Supabase client initialized by app.js (window.AppState.supabase)
     function getSbClient() {
+      if (window.AppState?.supabase) return window.AppState.supabase;
       if (window.supabaseClient) return window.supabaseClient;
       if (window.sb) return window.sb;
-      if (window.supabase && window.APP_CONFIG?.supabaseUrl && window.APP_CONFIG?.supabaseAnonKey) {
-        window._enhSb = window._enhSb || window.supabase.createClient(window.APP_CONFIG.supabaseUrl, window.APP_CONFIG.supabaseAnonKey);
+      const url = window.AppState?.config?.supabaseUrl || window.APP_CONFIG?.supabaseUrl || 'https://cmbcijdgxpgrpcdqdnly.supabase.co';
+      const key = window.AppState?.config?.supabaseAnonKey || window.APP_CONFIG?.supabaseAnonKey || 'sb_publishable_Esyn9Spn0FlArc66d-ukmw_YIjNlKM4';
+      if (window.supabase?.createClient && url && key) {
+        window._enhSb = window._enhSb || window.supabase.createClient(url, key);
         return window._enhSb;
       }
       return null;
@@ -330,7 +333,10 @@
                 <div style="font-weight:600;color:var(--text-primary);">${item.leave_type} (${item.start_date} → ${item.end_date})</div>
                 <div style="color:var(--text-muted);font-size:11px;">${item.reason || ''}</div>
               </div>
-              <span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,0.16);color:#f59e0b;">${item.status || 'Pending'}</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,0.16);color:#f59e0b;">${item.status || 'Pending'}</span>
+                ${(!item.status || item.status === 'Pending') ? `<button type="button" class="btn-danger-sm" data-cancel-leave-id="${item.id || ''}" data-cancel-idx="${items.indexOf(item)}">Cancel</button>` : ''}
+              </div>
             </div>`
         )
         .join('');
@@ -413,6 +419,26 @@
       loadLeaves();
     });
 
+    leaveList?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-cancel-leave-id]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-cancel-leave-id');
+      const idx = Number(btn.getAttribute('data-cancel-idx'));
+      const email = getUserEmail();
+      const cacheKey = 'redone_leaves_' + email;
+      const items = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      if (items[idx]) {
+        items[idx].status = 'Cancelled';
+        localStorage.setItem(cacheKey, JSON.stringify(items));
+      }
+      const sb = getSbClient();
+      if (sb && id) {
+        await sb.from('leave_requests').update({ status: 'Cancelled' }).eq('id', id);
+      }
+      renderLeaveList(items);
+      if (typeof loadHrApprovals === 'function') loadHrApprovals();
+    });
+
     openLeaveBtn?.addEventListener('click', () => {
       if (leaveStatus) leaveStatus.classList.add('hidden');
       leaveModal?.classList.remove('hidden');
@@ -442,17 +468,26 @@
 
       const sb = getSbClient();
       let savedToSb = false;
+      let sbErrorMsg = '';
       if (sb) {
         try {
           const { error } = await sb.from('leave_requests').insert([record]);
-          if (!error) savedToSb = true;
-        } catch (_) {}
+          if (!error) {
+            savedToSb = true;
+          } else {
+            sbErrorMsg = error.message || JSON.stringify(error);
+            console.error('Supabase leave_requests insert failed:', error);
+          }
+        } catch (err) {
+          sbErrorMsg = err?.message || String(err);
+          console.error('Supabase leave_requests insert exception:', err);
+        }
       }
 
       if (leaveStatus) {
         leaveStatus.textContent = savedToSb
           ? 'Leave request submitted and saved to Supabase.'
-          : 'Leave request saved locally (check Supabase leave_requests table).';
+          : `Leave request saved locally (${sbErrorMsg || 'Supabase client not ready'}).`;
         leaveStatus.classList.remove('hidden');
       }
       leaveForm.reset();
